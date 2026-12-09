@@ -179,18 +179,11 @@ public final class ControlsStore {
 
     private func startMIDI() {
         var c = MIDIClientRef()
-        let status = MIDIClientCreateWithBlock("String Hub" as CFString, &c) { [weak self] n in
-            guard n.pointee.messageID == .msgSetupChanged else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.connectSources() } }
-        }
+        let status = MIDIClientCreateWithBlock("String Hub" as CFString, &c, Self.notifyBlock(self))
         guard status == noErr else { midiError = "MIDI unavailable (\(status))."; return }
         client = c
         var p = MIDIPortRef()
-        let ps = MIDIInputPortCreateWithProtocol(client, "Input" as CFString, ._1_0, &p) { [weak self] list, _ in
-            for (status, data1, data2) in Self.decode(list) {
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.received(status: status, data1: data1, data2: data2) } }
-            }
-        }
+        let ps = MIDIInputPortCreateWithProtocol(client, "Input" as CFString, ._1_0, &p, Self.receiveBlock(self))
         guard ps == noErr else { midiError = "Could not open the MIDI input (\(ps))."; return }
         port = p
         connectSources()
@@ -208,6 +201,25 @@ public final class ControlsStore {
             }
         }
         midiSources = names
+    }
+
+    // CoreMIDI calls these blocks on its own threads. Built here, outside the main actor, they
+    // are not main-actor closures, so the runtime does not trap; they only hop to the main queue.
+    private nonisolated static func notifyBlock(_ owner: ControlsStore) -> MIDINotifyBlock {
+        { [weak owner] n in
+            guard n.pointee.messageID == .msgSetupChanged else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { owner?.connectSources() } }
+        }
+    }
+
+    private nonisolated static func receiveBlock(_ owner: ControlsStore) -> MIDIReceiveBlock {
+        { [weak owner] list, _ in
+            for (status, data1, data2) in decode(list) {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { owner?.received(status: status, data1: data1, data2: data2) }
+                }
+            }
+        }
     }
 
     /// MIDI 1.0 channel-voice messages packed in UMP words (type 2).
