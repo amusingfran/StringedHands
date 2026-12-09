@@ -65,7 +65,7 @@ private struct AudioSettings: View {
                     Text(current.map { "\($0.channels) ch · \($0.sampleRate) Hz" } ?? "—").monospacedDigit()
                 }
                 LabeledContent("Output latency") {
-                    Text(diag.map { String(format: "%.1f ms · %d-sample buffer", $0.outputLatencyMs, $0.bufferFrames) } ?? "Measured while the metronome plays")
+                    Text(diag.flatMap { $0.bufferFrames > 0 ? String(format: "%.1f ms · %d-sample buffer", $0.outputLatencyMs, $0.bufferFrames) : nil } ?? "Measured while the metronome plays")
                         .monospacedDigit()
                 }
                 if diag?.bluetooth == true {
@@ -125,10 +125,13 @@ private struct AudioSettings: View {
         .onDisappear { if checking { s.releaseInput("settings"); checking = false } }
         .onChange(of: outputUID) { _, _ in firstChannel = 0; apply() }
         .onChange(of: firstChannel) { _, _ in apply() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+        // No polling: a timer here kept Core Audio busy even after Settings closed. Refresh when the
+        // window comes forward or the device list changes.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             outputs = listOutputs()
             diag = s.metronome.diagnostics()
         }
+        .onChange(of: devices.inputs.map(\.uid)) { _, _ in outputs = listOutputs() }
     }
 
     private func apply() { setOutput(uid: outputUID.isEmpty ? nil : outputUID, firstChannel: UInt16(firstChannel)) }

@@ -248,6 +248,8 @@ public final class ControlsStore {
 extension SessionStore {
     /// What each action does; shared by menu commands, MIDI and the intent.
     public func perform(_ a: HubAction) {
+        // The page in front may own a key (Space on an audio track, T while syncing a recording).
+        if actionOverride?(a) == true { return }
         let ready = hub.document != nil
         switch a {
         case .playPause: if ready { hub.togglePlay() }

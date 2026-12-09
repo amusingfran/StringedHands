@@ -150,6 +150,32 @@ public final class LibraryModel {
         session.openResourceName = { [weak self] in self?.resourceName }
         session.onBlockStart = { [weak self] i in self?.openBlock(i) }
         tabSync.bind(session.hub, root: root)
+        // One thing plays at a time: a library track stops the tab, and the tab stops the track.
+        let hub = session.hub, audio = self.audio, prior = hub.onPlay
+        audio.onPlay = { if hub.isPlaying { hub.pause() } }
+        hub.onPlay = { audio.pause(); prior?() }
+        session.actionOverride = { [weak self] a in
+            guard let self else { return false }
+            switch a {
+            case .playPause where self.audioInFront:
+                self.audio.togglePlay()
+                return true
+            case .goToStart where self.audioInFront:
+                self.audio.seek(self.audio.sectionStart ?? 0)
+                return true
+            case .slower where self.audioInFront:
+                self.audio.setSpeed(self.audio.speed - 0.05)
+                return true
+            case .faster where self.audioInFront:
+                self.audio.setSpeed(self.audio.speed + 0.05)
+                return true
+            case .tap where self.tabSync.tapping:
+                self.tabSync.tap()
+                return true
+            default:
+                return false
+            }
+        }
     }
 
     public var root: URL { session.dataFolder }
@@ -556,6 +582,9 @@ public final class LibraryModel {
         if item.kind != .playlist && item.kind != .video && item.kind != .segment { playlist = nil }
         show(r, inSplit: inSplit)
     }
+
+    /// An audio track is the page in front: Space and the speed keys act on it.
+    public var audioInFront: Bool { if case .audio = main { true } else { false } }
 
     public func show(_ r: Resource, inSplit: Bool = false) {
         if inSplit {

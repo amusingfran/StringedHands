@@ -217,6 +217,7 @@ struct MarkExerciseSheet: View {
 struct MethodShelf: View {
     @Environment(LibraryModel.self) private var lib
     @State private var filter = ""
+    @State private var folder: [String] = []
 
     private var filtered: [LibraryItem] {
         let all = lib.list(.method)
@@ -226,7 +227,9 @@ struct MethodShelf: View {
     }
 
     var body: some View {
-        let methods = filtered
+        let found = filtered
+        let browsing = filter.trimmingCharacters(in: .whitespaces).isEmpty
+        let methods = browsing ? found.filter { FolderExplorer.dir(of: $0) == folder } : found
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(spacing: 14) {
@@ -234,7 +237,7 @@ struct MethodShelf: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 10) {
                             Text("Methods").font(.hub(24, .semibold))
-                            Text("\(methods.count)")
+                            Text("\(found.count)")
                                 .font(.hub(TypeScale.small, .semibold))
                                 .foregroundStyle(Tokens.hueMethods.color)
                                 .padding(.horizontal, 8)
@@ -264,7 +267,11 @@ struct MethodShelf: View {
                     }
                 }
 
-                if methods.isEmpty {
+                if browsing && !found.isEmpty {
+                    FolderExplorer(section: .methods, rootName: "Methods", items: found, folder: $folder)
+                }
+
+                if found.isEmpty {
                     VStack(spacing: 10) {
                         HubBadgeIcon("books.vertical", hue: Tokens.hueMethods, size: 44)
                         Text(filter.isEmpty ? "No method books yet" : "No books match “\(filter)”")
@@ -280,12 +287,13 @@ struct MethodShelf: View {
                     .padding(36)
                     .frame(maxWidth: .infinity)
                     .hubCard(tint: Tokens.hueMethods)
-                } else {
+                } else if !methods.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 156, maximum: 196), spacing: 22, alignment: .top)], alignment: .leading, spacing: 26) {
                         ForEach(methods, id: \.path) { m in
                             Button { lib.open(m) } label: { cover(m) }
                                 .buttonStyle(HomeTileStyle())
                                 .contextMenu { TagMenu(item: m) }
+                                .draggable(m.path) { Label(m.title, systemImage: "book").padding(6) }
                         }
                     }
                 }

@@ -142,12 +142,13 @@ struct HubCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         }
         CommandMenu("Playback") {
+            let track = library.audioInFront
             let ready = store.document != nil
-            item(store.isPlaying ? "Pause" : "Play", .playPause, disabled: !ready)
-            item("Go to Start", .goToStart, disabled: !ready)
+            item((track ? library.audio.isPlaying : store.isPlaying) ? "Pause" : "Play", .playPause, disabled: !ready && !track)
+            item("Go to Start", .goToStart, disabled: !ready && !track)
             Divider()
-            item("Slower", .slower, disabled: !ready)
-            item("Faster", .faster, disabled: !ready)
+            item("Slower", .slower, disabled: !ready && !track)
+            item("Faster", .faster, disabled: !ready && !track)
             Divider()
             item("Set Section Start", .loopStart, disabled: !ready)
             item("Set Section End", .loopEnd, disabled: !ready)

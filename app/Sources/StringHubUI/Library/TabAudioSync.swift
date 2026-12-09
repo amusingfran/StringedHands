@@ -311,7 +311,6 @@ struct RecordingEditor: View {
                             .frame(maxWidth: .infinity, minHeight: 40)
                     }
                     .buttonStyle(.borderedProminent)
-                    .keyboardShortcut("t", modifiers: [])
                     HStack {
                         Text("Press T on the first beat of each bar.").font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
                         Spacer()

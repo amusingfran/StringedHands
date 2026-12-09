@@ -69,19 +69,23 @@ pub(crate) fn host() -> &'static Host {
     static HOST: OnceLock<&'static Host> = OnceLock::new();
     HOST.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
-        let rate = metronome_engine::probe::default_output().nominal_rate;
         let h: &'static Host = Box::leak(Box::new(Host {
             tx: Mutex::new(tx),
             song: Mutex::new(None),
             metro: Mutex::new(Arc::new(MShared::new())),
-            metro_rate: AtomicU32::new(if rate > 0.0 { rate as u32 } else { 48_000 }),
+            metro_rate: AtomicU32::new(48_000),
             hist: Mutex::new(History::default()),
             diag: Mutex::new(Diagnostics::default()),
             error: Mutex::new(None),
         }));
         std::thread::Builder::new()
             .name("stringhub-audio-control".into())
-            .spawn(move || control(rx, h))
+            .spawn(move || {
+                // Probing Core Audio takes ~100 ms: do it here, not on the caller's (main) thread.
+                let rate = metronome_engine::probe::default_output().nominal_rate;
+                if rate > 0.0 { h.metro_rate.store(rate as u32, Ordering::Relaxed); }
+                control(rx, h)
+            })
             .expect("audio control thread");
         h
     })

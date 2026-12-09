@@ -90,6 +90,11 @@ func seedLibrary(song: URL) {
         try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? text.write(to: u, atomically: true, encoding: .utf8)
     }
+    // A short plucked-note WAV so the Audio page has a real waveform, and an empty folder.
+    let audioDir = scratch.appendingPathComponent("Audio/Book One")
+    try? fm.createDirectory(at: audioDir, withIntermediateDirectories: true)
+    try? fm.createDirectory(at: scratch.appendingPathComponent("Tabs/Exercises"), withIntermediateDirectories: true)
+    try? previewWAV().write(to: audioDir.appendingPathComponent("Track 01.wav"))
     let tab = "Tabs/Progressive/\(song.lastPathComponent)"
     try? fm.createDirectory(at: scratch.appendingPathComponent("Tabs/Progressive"), withIntermediateDirectories: true)
     try? fm.copyItem(at: song, to: scratch.appendingPathComponent(tab))
@@ -194,6 +199,18 @@ MainActor.assumeIsolated {
                 $0.metronome.load(Polyrhythm(a: 3, b: 2))
             }, library: { $0.show(.metronome) })
             render(theme.rawValue + "-statistics", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.stats) })
+            guard args.contains("--full") else { continue }
+            let t = theme.rawValue
+            render(t + "-tabs", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.section = .tabs; $0.show(.browse(.tabs)) })
+            render(t + "-audio", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.section = .audio; $0.show(.audio("Audio/Book One/Track 01.wav")) })
+            render(t + "-tuner", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.tuner) })
+            render(t + "-fretboard", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.fretboard) })
+            render(t + "-routine", dark: theme.isDark, size: size, out: out, store: hub, library: { l in
+                l.section = .routines
+                l.show(.routine("Routines/Daily technique.md"))
+            })
+            render(t + "-shelf", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.shelf) })
+            render(t + "-notes", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.markdown("Techniques.md")) })
         }
         return
     }
@@ -324,6 +341,25 @@ MainActor.assumeIsolated {
     }
 }
 
+
+/// Four seconds of decaying plucks, 16-bit mono at 22.05 kHz.
+func previewWAV() -> Data {
+    let rate = 22050, n = rate * 4
+    var pcm = Data(capacity: n * 2)
+    for i in 0..<n {
+        let t = Double(i) / Double(rate)
+        let beat = t.truncatingRemainder(dividingBy: 0.5)
+        let v = sin(2 * .pi * (220 + 55 * Double(Int(t / 0.5) % 4)) * t) * exp(-beat * 6) * 0.8
+        var x = Int16(v * 32767).littleEndian
+        pcm.append(Data(bytes: &x, count: 2))
+    }
+    var d = Data("RIFF".utf8)
+    func u32(_ v: Int) { var x = UInt32(v).littleEndian; d.append(Data(bytes: &x, count: 4)) }
+    func u16(_ v: Int) { var x = UInt16(v).littleEndian; d.append(Data(bytes: &x, count: 2)) }
+    u32(36 + pcm.count); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
+    d.append(Data("data".utf8)); u32(pcm.count); d.append(pcm)
+    return d
+}
 
 /// Eight weeks of believable practice lines so Statistics has something to draw. Deterministic.
 func seedJournal(_ put: (String, String) -> Void) {

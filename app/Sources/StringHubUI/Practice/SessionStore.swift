@@ -32,6 +32,8 @@ public final class SessionStore {
     public private(set) var journalVersion = 0
     public private(set) var takes: [Take] = []
     public var message: String?
+    /// Lets the page in front take an action first; returns true when it handled it.
+    @ObservationIgnored public var actionOverride: ((HubAction) -> Bool)?
 
     @ObservationIgnored private var session: PracticeSession?
     @ObservationIgnored private var timer: Timer?

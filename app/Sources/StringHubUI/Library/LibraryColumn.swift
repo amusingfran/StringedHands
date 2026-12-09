@@ -728,8 +728,6 @@ struct BrowsePage: View {
     @State private var addingVideo = false
     /// The folder being browsed, as path components under the section's folder.
     @State private var folder: [String] = []
-    @State private var naming = false
-    @State private var newFolderName = ""
 
     private var items: [LibraryItem] {
         let raw: [LibraryItem]
@@ -752,9 +750,8 @@ struct BrowsePage: View {
 
     var body: some View {
         let all = items
-        let browsing = filter.trimmingCharacters(in: .whitespaces).isEmpty && hasFolders
-        let list = browsing ? all.filter { dir(of: $0) == folder } : all
-        let subs = browsing ? subfolders(all) : []
+        let browsing = filter.trimmingCharacters(in: .whitespaces).isEmpty && [.tabs, .methods, .videos, .audio].contains(section)
+        let list = browsing ? all.filter { FolderExplorer.dir(of: $0) == folder } : all
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header(count: all.count)
@@ -764,11 +761,10 @@ struct BrowsePage: View {
                 }
 
                 if browsing {
-                    folderBar
-                    if !subs.isEmpty { folderGrid(subs) }
+                    FolderExplorer(section: section, rootName: folderName, items: all, folder: $folder)
                 }
 
-                if list.isEmpty && subs.isEmpty {
+                if list.isEmpty && (!browsing || (folder.isEmpty && all.isEmpty)) {
                     emptyCard
                 } else if list.isEmpty {
                     EmptyView()
@@ -792,99 +788,6 @@ struct BrowsePage: View {
         .background(Tokens.surfaceCanvas.color)
         .onAppear { lib.section = section }
         .onChange(of: section) { _, _ in folder = [] }
-        .alert("New folder", isPresented: $naming) {
-            TextField("Name", text: $newFolderName)
-            Button("Create") {
-                if lib.createFolder(newFolderName, in: currentDir) != nil { folder.append(newFolderName.trimmingCharacters(in: .whitespaces)) }
-                newFolderName = ""
-            }
-            Button("Cancel", role: .cancel) { newFolderName = "" }
-        } message: {
-            Text("Inside \(([folderName] + folder).joined(separator: " › ")).")
-        }
-    }
-
-    // MARK: Folders
-
-    /// Sections whose files live in folders the user organises.
-    private var hasFolders: Bool { [.tabs, .methods, .videos, .audio].contains(section) }
-
-    /// The folder being browsed, relative to the data folder.
-    private var currentDir: String { ([folderName] + folder).joined(separator: "/") }
-
-    /// Folder components of an item under its section folder; Calibre books sit in "Calibre".
-    private func dir(of it: LibraryItem) -> [String] {
-        if it.path.hasPrefix("/") { return ["Calibre"] }
-        let parts = it.path.split(separator: "/").map(String.init)
-        return Array(parts.dropFirst().dropLast())
-    }
-
-    /// Folders directly inside the current one: from the files, plus empty ones on disk.
-    private func subfolders(_ all: [LibraryItem]) -> [(name: String, count: Int)] {
-        _ = lib.version
-        var counts: [String: Int] = [:]
-        for it in all {
-            let d = dir(of: it)
-            guard d.count > folder.count, Array(d.prefix(folder.count)) == folder else { continue }
-            counts[d[folder.count], default: 0] += 1
-        }
-        for name in lib.subfolders(of: currentDir) where counts[name] == nil { counts[name] = 0 }
-        return counts.map { ($0.key, $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    private var folderBar: some View {
-        HStack(spacing: 6) {
-            crumb(folderName, depth: 0)
-            ForEach(Array(folder.enumerated()), id: \.offset) { i, name in
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tokens.inkMuted.color)
-                crumb(name, depth: i + 1)
-            }
-            Spacer()
-            if folder.first != "Calibre" {
-                Button { naming = true } label: { Label("New folder", systemImage: "folder.badge.plus") }
-                    .buttonStyle(.bordered)
-                if section != .videos {
-                    Button { lib.presentAddPanel(into: currentDir) } label: { Label("Add files here", systemImage: "plus") }
-                        .buttonStyle(.bordered)
-                }
-            }
-        }
-        .font(.ui(12, .medium))
-    }
-
-    private func crumb(_ name: String, depth: Int) -> some View {
-        let here = depth == folder.count
-        return Button { folder = Array(folder.prefix(depth)) } label: {
-            HStack(spacing: 5) {
-                if depth == 0 { Image(systemName: "folder.fill").foregroundStyle(section.hue.color) }
-                Text(name).font(.ui(13, here ? .semibold : .medium))
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 26)
-            .background(here ? section.wash.color : .clear, in: .rect(cornerRadius: Radius.xs))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(here ? Tokens.inkPrimary.color : Tokens.inkMuted.color)
-        .dropDestination(for: String.self) { paths, _ in
-            let target = ([folderName] + folder.prefix(depth)).joined(separator: "/")
-            paths.forEach { lib.move($0, to: target) }
-            return !paths.isEmpty
-        }
-        .help(depth < folder.count ? "Go to \(name). Drop files here to move them." : name)
-    }
-
-    private func folderGrid(_ subs: [(name: String, count: Int)]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
-            ForEach(subs, id: \.name) { f in
-                FolderTile(name: f.name, count: f.count, hue: section.hue, wash: section.wash) {
-                    folder.append(f.name)
-                } onDrop: { paths in
-                    let target = currentDir + "/" + f.name
-                    paths.forEach { lib.move($0, to: target) }
-                }
-            }
-        }
     }
 
     private func header(count: Int) -> some View {
@@ -1019,6 +922,118 @@ struct BrowsePage: View {
         Task {
             if await lib.addVideo(trimmed) != nil { videoLink = "" }
             addingVideo = false
+        }
+    }
+}
+
+/// Breadcrumb, New folder, Add files here and the folders inside the current one. Files dropped
+/// on a crumb or a folder move there. Used by every browse page and the method shelf.
+struct FolderExplorer: View {
+    @Environment(LibraryModel.self) private var lib
+    let section: LibrarySection
+    /// The section's folder in the data folder ("Tabs", "Methods"…).
+    let rootName: String
+    let items: [LibraryItem]
+    @Binding var folder: [String]
+    @State private var naming = false
+    @State private var newFolderName = ""
+
+    var body: some View {
+        let subs = subfolders(items)
+        VStack(alignment: .leading, spacing: 14) {
+            folderBar
+            if !subs.isEmpty { folderGrid(subs) }
+        }
+        .alert("New folder", isPresented: $naming) {
+            TextField("Name", text: $newFolderName)
+            Button("Create") {
+                if lib.createFolder(newFolderName, in: currentDir) != nil { folder.append(newFolderName.trimmingCharacters(in: .whitespaces)) }
+                newFolderName = ""
+            }
+            Button("Cancel", role: .cancel) { newFolderName = "" }
+        } message: {
+            Text("Inside \(([rootName] + folder).joined(separator: " › ")).")
+        }
+        .onChange(of: section) { _, _ in folder = [] }
+    }
+
+
+
+    /// The folder being browsed, relative to the data folder.
+    private var currentDir: String { ([rootName] + folder).joined(separator: "/") }
+
+    /// Folder components of an item under its section folder; Calibre books sit in "Calibre".
+    static func dir(of it: LibraryItem) -> [String] {
+        if it.path.hasPrefix("/") { return ["Calibre"] }
+        let parts = it.path.split(separator: "/").map(String.init)
+        return Array(parts.dropFirst().dropLast())
+    }
+
+    /// Folders directly inside the current one: from the files, plus empty ones on disk.
+    private func subfolders(_ all: [LibraryItem]) -> [(name: String, count: Int)] {
+        _ = lib.version
+        var counts: [String: Int] = [:]
+        for it in all {
+            let d = Self.dir(of: it)
+            guard d.count > folder.count, Array(d.prefix(folder.count)) == folder else { continue }
+            counts[d[folder.count], default: 0] += 1
+        }
+        for name in lib.subfolders(of: currentDir) where counts[name] == nil { counts[name] = 0 }
+        return counts.map { ($0.key, $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private var folderBar: some View {
+        HStack(spacing: 6) {
+            crumb(rootName, depth: 0)
+            ForEach(Array(folder.enumerated()), id: \.offset) { i, name in
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tokens.inkMuted.color)
+                crumb(name, depth: i + 1)
+            }
+            Spacer()
+            if folder.first != "Calibre" {
+                Button { naming = true } label: { Label("New folder", systemImage: "folder.badge.plus") }
+                    .buttonStyle(.bordered)
+                if section != .videos {
+                    Button { lib.presentAddPanel(into: currentDir) } label: { Label("Add files here", systemImage: "plus") }
+                        .buttonStyle(.bordered)
+                }
+            }
+        }
+        .font(.ui(12, .medium))
+    }
+
+    private func crumb(_ name: String, depth: Int) -> some View {
+        let here = depth == folder.count
+        return Button { folder = Array(folder.prefix(depth)) } label: {
+            HStack(spacing: 5) {
+                if depth == 0 { Image(systemName: "folder.fill").foregroundStyle(section.hue.color) }
+                Text(name).font(.ui(13, here ? .semibold : .medium))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(here ? section.wash.color : .clear, in: .rect(cornerRadius: Radius.xs))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(here ? Tokens.inkPrimary.color : Tokens.inkMuted.color)
+        .dropDestination(for: String.self) { paths, _ in
+            let target = ([rootName] + folder.prefix(depth)).joined(separator: "/")
+            paths.forEach { lib.move($0, to: target) }
+            return !paths.isEmpty
+        }
+        .help(depth < folder.count ? "Go to \(name). Drop files here to move them." : name)
+    }
+
+    private func folderGrid(_ subs: [(name: String, count: Int)]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
+            ForEach(subs, id: \.name) { f in
+                FolderTile(name: f.name, count: f.count, hue: section.hue, wash: section.wash) {
+                    folder.append(f.name)
+                } onDrop: { paths in
+                    let target = currentDir + "/" + f.name
+                    paths.forEach { lib.move($0, to: target) }
+                }
+            }
         }
     }
 }

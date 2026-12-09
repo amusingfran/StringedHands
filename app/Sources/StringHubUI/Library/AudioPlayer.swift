@@ -22,6 +22,8 @@ public final class AudioTrackPlayer {
     /// Peak per bin (0…1) for the waveform; filled in the background after loading.
     public private(set) var peaks: [Float] = []
     public private(set) var error: String?
+    /// Called when this player starts, so other players can stop.
+    @ObservationIgnored public var onPlay: (() -> Void)?
 
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
@@ -90,6 +92,7 @@ public final class AudioTrackPlayer {
         node.play()
         isPlaying = true
         startTimer()
+        onPlay?()
     }
 
     public func pause() {
@@ -309,7 +312,6 @@ struct AudioPage: View {
                     .background(Tokens.ctaFill.color, in: .rect(cornerRadius: Radius.xs))
             }
             .buttonStyle(MonolithPress())
-            .keyboardShortcut(.space, modifiers: [])
             .help(p.isPlaying ? "Pause  Space" : "Play  Space")
             IconButton(symbol: "gobackward.5", label: "Back 5 seconds") { p.skip(-5) }
             IconButton(symbol: "goforward.5", label: "Forward 5 seconds") { p.skip(5) }
