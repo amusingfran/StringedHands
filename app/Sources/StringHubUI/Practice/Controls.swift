@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Everything a key or a MIDI pedal can trigger (Ajustes › Controles).
 public enum HubAction: String, CaseIterable, Identifiable, Codable, Sendable {
-    case playPause, goToStart, slower, faster, loopStart, loopEnd, loopToggle
+    case playPause, goToStart, previousBar, nextBar, slower, faster, loopStart, loopEnd, loopToggle, songClick
     case metronome, tap, record, sessionPause, nextBlock, focus, notebook
 
     public var id: String { rawValue }
@@ -14,6 +14,9 @@ public enum HubAction: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .playPause: "Play / pause"
         case .goToStart: "Go to start"
+        case .previousBar: "Previous bar"
+        case .nextBar: "Next bar"
+        case .songClick: "Song click"
         case .slower: "Slower"
         case .faster: "Faster"
         case .loopStart: "Section start"
@@ -33,6 +36,9 @@ public enum HubAction: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .playPause: Shortcut(key: " ")
         case .goToStart: Shortcut(key: "\r")
+        case .previousBar: Shortcut(key: ",")
+        case .nextBar: Shortcut(key: ".")
+        case .songClick: Shortcut(key: "k")
         case .slower: Shortcut(key: "-")
         case .faster: Shortcut(key: "=")
         case .loopStart: Shortcut(key: "[")
@@ -266,6 +272,9 @@ extension SessionStore {
         switch a {
         case .playPause: if ready { hub.togglePlay() }
         case .goToStart: if ready { hub.goToStart() }
+        case .previousBar: if ready { hub.stepBar(-1) }
+        case .nextBar: if ready { hub.stepBar(1) }
+        case .songClick: if ready { hub.click.toggle() }
         case .slower: if ready { hub.setSpeed(hub.speed - 0.05) }
         case .faster: if ready { hub.setSpeed(hub.speed + 0.05) }
         case .loopStart: if ready { hub.markLoopStart() }

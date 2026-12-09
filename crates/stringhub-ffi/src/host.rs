@@ -27,6 +27,8 @@ pub(crate) enum Msg {
     Seek(f64),
     Click(bool),
     Mutes(Vec<bool>),
+    Volumes(Vec<f32>),
+    ClickVolume(f32),
     Loop(Option<(f64, f64)>),
     Sound(SoundKind),
     MPlay(ProgramSpec),
@@ -100,7 +102,9 @@ struct Ctl {
     sound: SoundKind,
     sound_dir: String,
     click: bool,
+    click_volume: f32,
     mutes: Vec<bool>,
+    volumes: Vec<f32>,
     looping: Option<(f64, f64)>,
     playing: bool,
     // Metronome.
@@ -225,9 +229,12 @@ impl Ctl {
             let score = Score::build(&doc.song, &map, sr, None);
             self.send(Command::Load(Box::new(score)));
         }
-        self.send(Command::ClickGain(if self.click { 0.6 } else { 0.0 }));
+        self.send(Command::ClickGain(self.click_gain()));
         for (i, m) in self.mutes.clone().into_iter().enumerate() {
             self.send(Command::Mute { track: i as u8, muted: m });
+        }
+        for (i, g) in self.volumes.clone().into_iter().enumerate() {
+            self.send(Command::Volume { track: i as u8, gain: g });
         }
         let lp = self.looping.map(|(a, b)| ((a * sr as f64) as u64, (b * sr as f64) as u64));
         self.send(Command::Loop(lp));
@@ -236,6 +243,9 @@ impl Ctl {
             self.send(Command::Play);
         }
     }
+
+    /// The song click's level: 0.6 at the default volume, silent when off.
+    fn click_gain(&self) -> f32 { if self.click { 0.6 * self.click_volume } else { 0.0 } }
 
     fn ensure_running(&mut self) {
         if self.engine.is_none() {
@@ -287,7 +297,19 @@ impl Ctl {
             }
             Msg::Click(on) => {
                 self.click = on;
-                self.send(Command::ClickGain(if on { 0.6 } else { 0.0 }));
+                self.send(Command::ClickGain(self.click_gain()));
+            }
+            Msg::ClickVolume(v) => {
+                self.click_volume = v.clamp(0.0, 1.5);
+                self.send(Command::ClickGain(self.click_gain()));
+            }
+            Msg::Volumes(v) => {
+                for (i, &g) in v.iter().enumerate() {
+                    if self.volumes.get(i) != Some(&g) {
+                        self.send(Command::Volume { track: i as u8, gain: g });
+                    }
+                }
+                self.volumes = v;
             }
             Msg::Mutes(m) => {
                 for (i, &x) in m.iter().enumerate() {
@@ -450,6 +472,8 @@ fn control(rx: Receiver<Msg>, host: &'static Host) {
         sound_dir: String::new(),
         click: false,
         mutes: vec![],
+        volumes: vec![],
+        click_volume: 1.0,
         looping: None,
         playing: false,
         program: None,

@@ -20,6 +20,9 @@ pub enum Prim {
     Line { x1: f32, y1: f32, x2: f32, y2: f32, width: f32, role: Role, dashed: bool },
     Rect { x: f32, y: f32, w: f32, h: f32, role: Role },
     Circle { x: f32, y: f32, r: f32, role: Role },
+    /// An engraved notehead centred on (x, y), `w` wide: a filled oval tilted up to the right,
+    /// or an X when `cross`.
+    Notehead { x: f32, y: f32, w: f32, cross: bool, role: Role },
     /// Cubic Bézier, stroked.
     Curve { x1: f32, y1: f32, cx1: f32, cy1: f32, cx2: f32, cy2: f32, x2: f32, y2: f32, width: f32, role: Role },
     /// Text centred vertically on `y`. `knockout`: paint a canvas-coloured box under it (cuts the string line).

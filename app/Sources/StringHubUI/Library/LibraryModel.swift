@@ -437,7 +437,7 @@ public final class LibraryModel {
         do {
             try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.moveItem(at: src, to: dst)
-            for side in ["exercises.md", "sync.md"] {
+            for side in ["exercises.md", "sync.md", "cues.md"] {
                 let ex = src.deletingPathExtension().appendingPathExtension(side)
                 if fm.fileExists(atPath: ex.path) {
                     try? fm.moveItem(at: ex, to: dst.deletingPathExtension().appendingPathExtension(side))

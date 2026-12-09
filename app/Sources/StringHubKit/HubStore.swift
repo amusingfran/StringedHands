@@ -33,10 +33,57 @@ public final class HubStore {
     public private(set) var info: SongInfo?
     public private(set) var fileURL: URL?
 
-    public var selectedTrack: Int = 0
+    /// The track the header and the fretboard describe; always one of `shownTracks`.
+    public var selectedTrack: Int = 0 {
+        didSet { if !shownTracks.contains(selectedTrack) { shownTracks = [selectedTrack] } }
+    }
+    /// Tracks drawn in the score, stacked in file order. One track by default.
+    public private(set) var shownTracks: [Int] = [0]
+    /// Volume per track, 0…1.
+    public private(set) var volumes: [Float] = []
+    /// The song click's volume, 0…1. Remembered across launches.
+    public var clickVolume: Float {
+        get { clickVolumeValue }
+        set {
+            let v = min(1, max(0, newValue))
+            guard v != clickVolumeValue else { return }
+            clickVolumeValue = v
+            UserDefaults.standard.set(v, forKey: "clickVolume")
+            player.setClickVolume(volume: v)
+        }
+    }
+    private var clickVolumeValue: Float = min(1, max(0, UserDefaults.standard.object(forKey: "clickVolume") as? Float ?? 1))
+    /// "From bar N, show track X" (see `TrackCue`), saved beside the tab.
+    public private(set) var cues: [TrackCue] = []
+    /// Switch tracks at the cues while the cursor moves. Remembered across launches.
+    public var cuesOn: Bool = UserDefaults.standard.object(forKey: "trackCuesOn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(cuesOn, forKey: "trackCuesOn"); enteredCue = nil; applyCue() }
+    }
+    /// The cue the cursor is in; a cue acts once, when the cursor enters it, so choosing another
+    /// track by hand holds until the next cue.
+    @ObservationIgnored private var enteredCue: TrackCue?
+
+    /// The score scrolls to keep the cursor in view while playing. Scrolling by hand turns it off;
+    /// play, a seek or the Follow button turn it back on.
+    public var followPlayback = true
     public var view: ViewKind = .tabRhythm
     public var mode: LayoutMode = .page
-    public var zoom: Double = 1.0 { didSet { zoom = min(2.0, max(0.75, zoom)) } }
+    /// Score zoom, 50–300 %, in 5 % steps (pinch, ⌘+ / ⌘−, the − / + buttons). Remembered.
+    /// Clamped in the setter: a `didSet` that assigns its own property recurses forever under @Observable.
+    public var zoom: Double {
+        get { zoomValue }
+        set {
+            let z = (min(3.0, max(0.5, newValue)) * 20).rounded() / 20
+            guard z != zoomValue else { return }
+            zoomValue = z
+            UserDefaults.standard.set(z, forKey: "scoreZoom")
+        }
+    }
+    private var zoomValue: Double = HubStore.savedZoom()
+    private static func savedZoom() -> Double {
+        let z = UserDefaults.standard.object(forKey: "scoreZoom") as? Double ?? 1
+        return min(3.0, max(0.5, z))
+    }
 
     public private(set) var muted: [Bool] = []
     public private(set) var soloed: [Bool] = []
@@ -90,6 +137,7 @@ public final class HubStore {
         player.setSound(kind: sound)
         if audioEnabled { downloadSounds() }
         player.setClick(on: click)
+        player.setClickVolume(volume: clickVolume)
         recents = (UserDefaults.standard.stringArray(forKey: "recents") ?? []).map { URL(fileURLWithPath: $0) }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
@@ -164,9 +212,17 @@ public final class HubStore {
         external = nil
         info = i
         fileURL = url
+        shownTracks = [0]
         selectedTrack = 0
+        followPlayback = true
         muted = Array(repeating: false, count: i.tracks.count)
         soloed = muted
+        volumes = Array(repeating: 1, count: i.tracks.count)
+        player.setVolumes(volumes: volumes)
+        let cueText = try? String(contentsOf: TrackCueFile.url(forTab: url), encoding: .utf8)
+        cues = TrackCueFile.parse(cueText ?? "").filter { i.tracks.indices.contains($0.track) }
+        enteredCue = nil
+        applyCue()
         speed = 1.0
         loopStart = nil
         loopEnd = nil
@@ -220,6 +276,7 @@ public final class HubStore {
         }
         player.play()
         isPlaying = true
+        followPlayback = true
         playStartedAt = CACurrentMediaTime()
         lastPos = -1
         onPlay?()
@@ -248,6 +305,7 @@ public final class HubStore {
         if let x = external { x.seek(score: seconds) } else if audioEnabled { player.seek(seconds: seconds) }
         heardNow = seconds
         lastPos = -1
+        followPlayback = true
         seekToken &+= 1
         updateBar()
     }
@@ -287,6 +345,60 @@ public final class HubStore {
     private func updateBar() {
         if let c = document?.cursorAt(seconds: heardNow), c.bar != currentBar {
             currentBar = c.bar
+            applyCue()
+        }
+    }
+
+    // MARK: Track cues
+
+    /// Show the cue's track for the bar under the cursor. With one track shown it replaces it; with
+    /// several shown it becomes the selected one (and is added if hidden).
+    private func applyCue() {
+        guard cuesOn, let c = TrackCueFile.active(cues, at: currentBar), c != enteredCue else { return }
+        enteredCue = c
+        guard c.track != selectedTrack, info?.tracks.indices.contains(c.track) == true else { return }
+        if shownTracks.count == 1 {
+            shownTracks = [c.track]
+        } else if !shownTracks.contains(c.track) {
+            shownTracks = (shownTracks + [c.track]).sorted()
+        }
+        selectedTrack = c.track
+    }
+
+    /// Cue the selected track from `bar` on (replacing a cue already at that bar).
+    public func addCue(bar: UInt32, track: Int) {
+        cues.removeAll { $0.bar == bar }
+        cues.append(TrackCue(bar: bar, track: track))
+        cues.sort { $0.bar < $1.bar }
+        saveCues()
+    }
+
+    public func updateCue(_ old: TrackCue, to new: TrackCue) {
+        cues.removeAll { $0 == old || $0.bar == new.bar }
+        cues.append(new)
+        cues.sort { $0.bar < $1.bar }
+        saveCues()
+        enteredCue = nil
+        applyCue()
+    }
+
+    public func removeCue(_ c: TrackCue) {
+        cues.removeAll { $0 == c }
+        saveCues()
+    }
+
+    private func saveCues() {
+        guard let url = fileURL else { return }
+        let file = TrackCueFile.url(forTab: url)
+        if cues.isEmpty {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+        let names = info?.tracks.map(\.name) ?? []
+        do {
+            try TrackCueFile.text(cues, names: names).write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+            message = "The cues could not be saved: \(error.localizedDescription)"
         }
     }
 
@@ -302,6 +414,30 @@ public final class HubStore {
         guard soloed.indices.contains(i) else { return }
         soloed[i].toggle()
         pushMutes()
+    }
+
+    /// Show or hide `i` in the score. The last shown track stays.
+    public func toggleShown(_ i: Int) {
+        guard info?.tracks.indices.contains(i) == true else { return }
+        if let at = shownTracks.firstIndex(of: i) {
+            guard shownTracks.count > 1 else { return }
+            shownTracks.remove(at: at)
+            if selectedTrack == i { selectedTrack = shownTracks[0] }
+        } else {
+            shownTracks = (shownTracks + [i]).sorted()
+        }
+    }
+
+    /// Show every track, or only the selected one again.
+    public func showAllTracks(_ all: Bool) {
+        guard let n = info?.tracks.count, n > 0 else { return }
+        shownTracks = all ? Array(0..<n) : [selectedTrack]
+    }
+
+    public func setVolume(_ v: Float, track i: Int) {
+        guard volumes.indices.contains(i) else { return }
+        volumes[i] = min(1, max(0, v))
+        player.setVolumes(volumes: volumes)
     }
 
     /// Effective mute: muted, or another track is soloed.
@@ -421,6 +557,27 @@ public final class HubStore {
 
     /// Previews only: show the playing state without sound.
     public func setPreviewPlaying(_ on: Bool) { if !audioEnabled { isPlaying = on } }
+
+    /// Jump `delta` bars from the bar under the cursor (as played, repeats unfolded).
+    public func stepBar(_ delta: Int) {
+        guard let doc = document, let n = info?.barCount, n > 0 else { return }
+        let target = UInt32(min(Int(n), max(1, Int(currentBar) + delta)))
+        // Within the current bar, "previous" first goes back to its start.
+        if delta < 0, let start = doc.barStart(bar: currentBar), heardNow - start > 0.25 {
+            seek(start)
+        } else if let t = doc.barStart(bar: target) {
+            seek(t)
+        }
+    }
+
+    /// Length of the piece at the current speed, seconds.
+    public var duration: Double { document?.duration() ?? 0 }
+
+    /// "m:ss".
+    public static func clock(_ s: Double) -> String {
+        let t = Int(max(0, s).rounded(.down))
+        return "\(t / 60):" + String(format: "%02d", t % 60)
+    }
 
     public var barLabel: String {
         "Bar \(currentBar) of \(info?.barCount ?? 0)"

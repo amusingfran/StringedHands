@@ -81,11 +81,10 @@ fn fret_text(n: &gp_format::Note) -> String {
     }
 }
 
-fn plan_bar(song: &Song, track: usize, bar: usize, m: &M) -> BarPlan {
+fn plan_bar(song: &Song, tracks: &[usize], bar: usize, m: &M) -> BarPlan {
     let ticks = song.master_bars[bar].ticks();
-    let b = &song.tracks[track].bars[bar];
     let mut onsets: Vec<(u32, usize)> = Vec::new(); // (tick, widest text chars)
-    for v in &b.voices {
+    for v in tracks.iter().filter_map(|&t| song.tracks[t].bars.get(bar)).flat_map(|b| &b.voices) {
         let mut t = 0;
         for beat in v.beats.iter().filter(|b| !b.grace) {
             let chars = beat.notes.iter().map(|n| fret_text(n).chars().count()).max().unwrap_or(1);
@@ -173,16 +172,40 @@ fn jump_text(j: Jump) -> &'static str {
 #[derive(Clone, Copy)]
 struct Prev { system: usize, x: f32, fret: u8, hammer: bool, slide: u8 }
 
+/// One track's staff inside a system: where its lanes and lines sit.
+#[derive(Clone, Copy)]
+struct Staff {
+    track: usize,
+    drums: bool,
+    lines: usize,
+    row_a: f32,
+    row_b: f32,
+    st: f32,
+    sb: f32,
+    bottom: f32,
+}
+
+/// Lay out one track.
 pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
+    layout_tracks(song, &[track], o)
+}
+
+/// Lay out several tracks stacked, one staff each, bars and beats aligned across them. Drum tracks
+/// get a five-line staff with their hits; the others tablature.
+pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
     let m = M::new(o.zoom.clamp(0.5, 3.0));
-    let t = &song.tracks[track];
-    let n_str = t.tuning.len().max(1);
-    let staff_h = (n_str - 1) as f32 * m.gap;
-    let plans: Vec<BarPlan> = (0..song.master_bars.len()).map(|b| plan_bar(song, track, b, &m)).collect();
+    let mut tracks: Vec<usize> = tracks.iter().copied().filter(|&t| t < song.tracks.len()).collect();
+    if tracks.is_empty() {
+        tracks.push(0);
+    }
+    let multi = tracks.len() > 1;
+    let plans: Vec<BarPlan> = (0..song.master_bars.len()).map(|b| plan_bar(song, &tracks, b, &m)).collect();
     let bar_nat = |p: &BarPlan| p.fixed + p.natural.iter().sum::<f32>();
+    // Several staves need their names on the left.
+    let margin_l = if multi { m.margin_l + 84.0 * m.z } else { m.margin_l };
 
     // Break into systems.
-    let avail = (o.width - m.margin_l - m.margin_r).max(120.0 * m.z);
+    let avail = (o.width - margin_l - m.margin_r).max(120.0 * m.z);
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     match o.mode {
         Mode::Line => ranges.push((0, plans.len())),
@@ -204,13 +227,16 @@ pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
         }
     }
 
+    let rhythm = o.view == View::TabRhythm;
     let mut systems = Vec::new();
     let mut columns = Vec::new();
     let mut bars = vec![BarSlot { system: 0, x: 0.0, width: 0.0 }; plans.len()];
     let mut y = 12.0 * m.z;
     let mut doc_w: f32 = o.width;
-    let mut prev: Vec<Vec<Option<Prev>>> = vec![vec![None; n_str]; 4];
-    let mut runs: Vec<[Option<(usize, f32, f32)>; 2]> = vec![[None, None]; 4]; // per voice: palm mute, let ring
+    let max_lines = tracks.iter().map(|&t| song.tracks[t].tuning.len().max(5)).max().unwrap_or(6);
+    // Per staff, per voice: last note on each string (ligados, slides) and open effect runs.
+    let mut prev: Vec<Vec<Vec<Option<Prev>>>> = vec![vec![vec![None; max_lines]; 4]; tracks.len()];
+    let mut runs: Vec<Vec<[Option<(usize, f32, f32)>; 2]>> = vec![vec![[None, None]; 4]; tracks.len()];
 
     for (si, &(b0, b1)) in ranges.iter().enumerate() {
         let natural: f32 = plans[b0..b1].iter().map(bar_nat).sum();
@@ -221,26 +247,56 @@ pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
             _ => 1.0,
         };
         let sys_w = if stretch > 1.0 { avail } else { natural };
-        let x0 = m.margin_l;
+        let x0 = margin_l;
         let top = y;
-        let row_a = top + 8.0 * m.z;
-        let row_b = top + 21.0 * m.z;
-        let st = top + m.lane;
-        let sb = st + staff_h;
-        let ys = |s: usize| st + (n_str - 1 - s) as f32 * m.gap;
-        let rhythm = o.view == View::TabRhythm;
-        let bottom = if rhythm { sb + m.rhythm } else { sb + 6.0 * m.z };
+        // Stack the staves.
+        let mut staves: Vec<Staff> = Vec::new();
+        let mut sy = top;
+        for &ti in &tracks {
+            let t = &song.tracks[ti];
+            let drums = t.percussion;
+            let lines = if drums { 5 } else { t.tuning.len().max(1) };
+            let gap = if drums { m.gap * 0.9 } else { m.gap };
+            let st = sy + m.lane;
+            let sb = st + (lines - 1) as f32 * gap;
+            let bottom = if rhythm { sb + m.rhythm } else { sb + 6.0 * m.z };
+            staves.push(Staff { track: ti, drums, lines, row_a: sy + 8.0 * m.z, row_b: sy + 21.0 * m.z, st, sb, bottom });
+            sy = bottom + if multi { 10.0 * m.z } else { 0.0 };
+        }
+        let first = staves[0];
+        let last_staff = *staves.last().unwrap();
+        let bottom = last_staff.bottom;
         let mut p: Vec<Prim> = Vec::new();
 
-        // Strings and tuning.
-        for s in 0..n_str {
-            p.push(Prim::Line { x1: x0, y1: ys(s), x2: x0 + sys_w, y2: ys(s), width: 1.0, role: Role::Staff, dashed: false });
-            if let Some(&pitch) = t.tuning.get(s) {
-                const N: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-                p.push(Prim::Text { x: x0 - 6.0 * m.z, y: ys(s), text: N[pitch as usize % 12].into(), size: m.small, bold: false, anchor: Anchor::Right, role: Role::Muted, knockout: false });
+        // Lines, tuning, names.
+        for sf in &staves {
+            let t = &song.tracks[sf.track];
+            let gap = if sf.lines > 1 { (sf.sb - sf.st) / (sf.lines - 1) as f32 } else { 0.0 };
+            for s in 0..sf.lines {
+                let ly = sf.st + s as f32 * gap;
+                p.push(Prim::Line { x1: x0, y1: ly, x2: x0 + sys_w, y2: ly, width: 1.0, role: Role::Staff, dashed: false });
+            }
+            if !sf.drums {
+                for s in 0..sf.lines {
+                    if let Some(&pitch) = t.tuning.get(s) {
+                        const N: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+                        let ly = sf.st + (sf.lines - 1 - s) as f32 * gap;
+                        p.push(Prim::Text { x: x0 - 6.0 * m.z, y: ly, text: N[pitch as usize % 12].into(), size: m.small, bold: false, anchor: Anchor::Right, role: Role::Muted, knockout: false });
+                    }
+                }
+            }
+            if multi {
+                let label = t.label();
+                let name = if !t.short_name.trim().is_empty() && t.short_name.chars().count() < label.chars().count() && label == t.name.trim() { t.short_name.trim().to_string() } else { label };
+                let short: String = if name.chars().count() > 13 { name.chars().take(12).collect::<String>() + "…" } else { name };
+                p.push(Prim::Text { x: x0 - 18.0 * m.z, y: (sf.st + sf.sb) / 2.0, text: short, size: m.small, bold: true, anchor: Anchor::Right, role: Role::Ink, knockout: false });
             }
         }
-        p.push(Prim::Text { x: x0, y: row_a, text: format!("{}", b0 + 1), size: m.small, bold: false, anchor: Anchor::Left, role: Role::Muted, knockout: false });
+        if multi {
+            // The system's bracket: one line through every staff.
+            p.push(Prim::Line { x1: x0, y1: first.st, x2: x0, y2: last_staff.sb, width: 1.5, role: Role::Ink, dashed: false });
+        }
+        p.push(Prim::Text { x: x0, y: first.row_a, text: format!("{}", b0 + 1), size: m.small, bold: false, anchor: Anchor::Left, role: Role::Muted, knockout: false });
 
         let mut x = x0;
         for b in b0..b1 {
@@ -248,34 +304,41 @@ pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
             let mb = &song.master_bars[b];
             let bw = plan.fixed + plan.natural.iter().map(|w| w * stretch).sum::<f32>();
             bars[b] = BarSlot { system: si, x, width: bw };
-            // Bar line at the start (thin), repeat signs.
-            let mid = st + staff_h / 2.0;
-            let dots = |p: &mut Vec<Prim>, dx: f32| {
-                for dy in [-m.gap * 0.5, m.gap * 0.5] {
-                    p.push(Prim::Circle { x: dx, y: mid + dy, r: 1.6 * m.z, role: Role::Ink });
-                }
-            };
-            if mb.repeat_start {
-                p.push(Prim::Line { x1: x + 1.25, y1: st, x2: x + 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
-                p.push(Prim::Line { x1: x + 4.5 * m.z, y1: st, x2: x + 4.5 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
-                dots(&mut p, x + 8.0 * m.z);
-            } else {
-                p.push(Prim::Line { x1: x, y1: st, x2: x, y2: sb, width: 1.25, role: Role::Staff, dashed: false });
-            }
             let end = x + bw;
+            // Bar lines and repeat signs, staff by staff.
+            for sf in &staves {
+                let (st, sb) = (sf.st, sf.sb);
+                let mid = (st + sb) / 2.0;
+                let dot_gap = if sf.lines > 1 { (sb - st) / (sf.lines - 1) as f32 } else { m.gap };
+                let dots = |p: &mut Vec<Prim>, dx: f32| {
+                    for dy in [-dot_gap * 0.5, dot_gap * 0.5] {
+                        p.push(Prim::Circle { x: dx, y: mid + dy, r: 1.6 * m.z, role: Role::Ink });
+                    }
+                };
+                if mb.repeat_start {
+                    p.push(Prim::Line { x1: x + 1.25, y1: st, x2: x + 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
+                    p.push(Prim::Line { x1: x + 4.5 * m.z, y1: st, x2: x + 4.5 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
+                    dots(&mut p, x + 8.0 * m.z);
+                } else {
+                    p.push(Prim::Line { x1: x, y1: st, x2: x, y2: sb, width: 1.25, role: Role::Staff, dashed: false });
+                }
+                if mb.repeat_end.is_some() {
+                    dots(&mut p, end - 8.0 * m.z);
+                    p.push(Prim::Line { x1: end - 4.5 * m.z, y1: st, x2: end - 4.5 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
+                    p.push(Prim::Line { x1: end - 1.25, y1: st, x2: end - 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
+                }
+                if b + 1 == plans.len() {
+                    p.push(Prim::Line { x1: end - 5.0 * m.z, y1: st, x2: end - 5.0 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
+                    p.push(Prim::Line { x1: end - 1.25, y1: st, x2: end - 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
+                }
+            }
+            let row_a = first.row_a;
             if let Some(count) = mb.repeat_end {
-                dots(&mut p, end - 8.0 * m.z);
-                p.push(Prim::Line { x1: end - 4.5 * m.z, y1: st, x2: end - 4.5 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
-                p.push(Prim::Line { x1: end - 1.25, y1: st, x2: end - 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
                 if count > 2 {
                     p.push(Prim::Text { x: end, y: row_a, text: format!("×{count}"), size: m.small, bold: true, anchor: Anchor::Right, role: Role::Ink, knockout: false });
                 }
             }
-            if b + 1 == plans.len() {
-                p.push(Prim::Line { x1: end - 5.0 * m.z, y1: st, x2: end - 5.0 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
-                p.push(Prim::Line { x1: end - 1.25, y1: st, x2: end - 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
-            }
-            // Text above: section, endings, navigation.
+            // Text above the first staff: section, endings, navigation.
             let mut label_x = x + if b == b0 { 22.0 * m.z } else { 3.0 * m.z };
             if let Some(sec) = &mb.section {
                 p.push(Prim::Text { x: label_x, y: row_a, text: sec.clone(), size: m.small, bold: true, anchor: Anchor::Left, role: Role::Ink, knockout: false });
@@ -304,7 +367,7 @@ pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
                 p.push(Prim::Text { x: end - 2.0, y: row_a, text: jump_text(*j).into(), size: m.small, bold: true, anchor: Anchor::Right, role: Role::Ink, knockout: false });
             }
 
-            // Columns.
+            // Columns, shared by every staff.
             let mut cx = x + m.pad_l + if mb.repeat_start { 8.0 * m.z } else { 0.0 };
             let col_start = columns.len();
             for (ci, &(tick, d)) in plan.cols.iter().enumerate() {
@@ -318,186 +381,228 @@ pub fn layout(song: &Song, track: usize, o: &Options) -> Layout {
                 cols[i].x + m.note_dx
             };
 
-            // Notes, voice by voice.
-            for (vi, v) in t.bars[b].voices.iter().enumerate().take(4) {
-                let mut tick = 0u32;
-                let mut group: Vec<(f32, u32, &Beat)> = Vec::new(); // rhythm beaming: (x, tick, beat)
-                let group_len = if mb.time_sig.1 == 8 && mb.time_sig.0 % 3 == 0 { TPQ * 3 / 2 } else { TPQ };
-                let flush = |p: &mut Vec<Prim>, group: &mut Vec<(f32, u32, &Beat)>| {
-                    if !rhythm || group.is_empty() {
-                        group.clear();
-                        return;
-                    }
-                    let yb = sb + 21.0 * m.z;
-                    let (bh, bg) = (3.5 * m.z, 2.5 * m.z);
-                    if group.len() == 1 {
-                        let (gx, _, beat) = group[0];
-                        for k in 0..beams(beat.duration.value) {
-                            let fy = yb - k as f32 * 5.0 * m.z;
-                            p.push(Prim::Curve { x1: gx, y1: fy, cx1: gx + 2.0 * m.z, cy1: fy - 2.0 * m.z, cx2: gx + 7.0 * m.z, cy2: fy - 4.0 * m.z, x2: gx + 6.0 * m.z, y2: fy - 9.0 * m.z, width: 1.6 * m.z, role: Role::Ink });
+            for (k, sf) in staves.iter().enumerate() {
+                let t = &song.tracks[sf.track];
+                let Some(tbar) = t.bars.get(b) else { continue };
+                let (st, sb, row_b, n_str) = (sf.st, sf.sb, sf.row_b, sf.lines);
+                let gap = if n_str > 1 { (sb - st) / (n_str - 1) as f32 } else { m.gap };
+                let ys = |s: usize| st + (n_str - 1 - s) as f32 * gap;
+                for (vi, v) in tbar.voices.iter().enumerate().take(4) {
+                    let mut tick = 0u32;
+                    let mut group: Vec<(f32, u32, &Beat)> = Vec::new(); // rhythm beaming: (x, tick, beat)
+                    let group_len = if mb.time_sig.1 == 8 && mb.time_sig.0 % 3 == 0 { TPQ * 3 / 2 } else { TPQ };
+                    let flush = |p: &mut Vec<Prim>, group: &mut Vec<(f32, u32, &Beat)>| {
+                        if !rhythm || group.is_empty() {
+                            group.clear();
+                            return;
                         }
-                    } else {
-                        let max_level = group.iter().map(|(_, _, b)| beams(b.duration.value)).max().unwrap_or(0);
-                        for k in 1..=max_level {
-                            let by = yb - bh - (k - 1) as f32 * (bh + bg);
-                            for i in 0..group.len() {
-                                let (gx, _, beat) = group[i];
-                                if beams(beat.duration.value) < k {
-                                    continue;
-                                }
-                                let next_has = group.get(i + 1).is_some_and(|(_, _, b)| beams(b.duration.value) >= k);
-                                let prev_has = i > 0 && beams(group[i - 1].2.duration.value) >= k;
-                                if next_has {
-                                    let nx = group[i + 1].0;
-                                    p.push(Prim::Rect { x: gx - 0.6, y: by, w: nx - gx + 1.2, h: bh, role: Role::Ink });
-                                } else if !prev_has {
-                                    // Lone sub-beam: a stub toward a neighbour.
-                                    let stub = 6.0 * m.z;
-                                    let sx = if i + 1 < group.len() { gx } else { gx - stub };
-                                    p.push(Prim::Rect { x: sx - 0.6, y: by, w: stub + 1.2, h: bh, role: Role::Ink });
-                                }
+                        let yb = sb + 21.0 * m.z;
+                        let (bh, bg) = (3.5 * m.z, 2.5 * m.z);
+                        if group.len() == 1 {
+                            let (gx, _, beat) = group[0];
+                            for k in 0..beams(beat.duration.value) {
+                                let fy = yb - k as f32 * 5.0 * m.z;
+                                p.push(Prim::Curve { x1: gx, y1: fy, cx1: gx + 2.0 * m.z, cy1: fy - 2.0 * m.z, cx2: gx + 7.0 * m.z, cy2: fy - 4.0 * m.z, x2: gx + 6.0 * m.z, y2: fy - 9.0 * m.z, width: 1.6 * m.z, role: Role::Ink });
                             }
-                        }
-                    }
-                    group.clear();
-                };
-                let mut tuplet_run: Vec<f32> = Vec::new();
-                let mut tuplet_kind = (1u8, 1u8);
-                for beat in v.beats.iter() {
-                    if beat.grace {
-                        continue;
-                    }
-                    let d = beat.duration.ticks();
-                    let nx = col_x(tick.min(plan.ticks.saturating_sub(1)));
-                    // Rhythm strip.
-                    if rhythm && vi == 0 {
-                        let val = beat.duration.value;
-                        let (stem_top, stem_bot) = (sb + 4.0 * m.z, sb + 21.0 * m.z);
-                        if beat.notes.is_empty() {
-                            flush(&mut p, &mut group);
-                            let (g, f) = rest_glyph(val);
-                            p.push(Prim::Glyph { x: nx, y: sb + 13.0 * m.z, smufl: g, fallback: f, size: 18.0 * m.z, role: Role::Ink });
                         } else {
-                            if val != NoteValue::Whole {
-                                p.push(Prim::Line { x1: nx, y1: stem_top, x2: nx, y2: stem_bot, width: 1.25 * m.z, role: Role::Ink, dashed: false });
+                            let max_level = group.iter().map(|(_, _, b)| beams(b.duration.value)).max().unwrap_or(0);
+                            for k in 1..=max_level {
+                                let by = yb - bh - (k - 1) as f32 * (bh + bg);
+                                for i in 0..group.len() {
+                                    let (gx, _, beat) = group[i];
+                                    if beams(beat.duration.value) < k {
+                                        continue;
+                                    }
+                                    let next_has = group.get(i + 1).is_some_and(|(_, _, b)| beams(b.duration.value) >= k);
+                                    let prev_has = i > 0 && beams(group[i - 1].2.duration.value) >= k;
+                                    if next_has {
+                                        let nx = group[i + 1].0;
+                                        p.push(Prim::Rect { x: gx - 0.6, y: by, w: nx - gx + 1.2, h: bh, role: Role::Ink });
+                                    } else if !prev_has {
+                                        // Lone sub-beam: a stub toward a neighbour.
+                                        let stub = 6.0 * m.z;
+                                        let sx = if i + 1 < group.len() { gx } else { gx - stub };
+                                        p.push(Prim::Rect { x: sx - 0.6, y: by, w: stub + 1.2, h: bh, role: Role::Ink });
+                                    }
+                                }
                             }
-                            if beams(val) > 0 {
-                                if group.first().is_some_and(|&(_, g0, _)| g0 / group_len != tick / group_len) {
+                        }
+                        group.clear();
+                    };
+                    let mut tuplet_run: Vec<f32> = Vec::new();
+                    let mut tuplet_kind = (1u8, 1u8);
+                    for beat in v.beats.iter() {
+                        if beat.grace {
+                            continue;
+                        }
+                        let d = beat.duration.ticks();
+                        let nx = col_x(tick.min(plan.ticks.saturating_sub(1)));
+                        // Rhythm strip.
+                        if rhythm && vi == 0 {
+                            let val = beat.duration.value;
+                            let (stem_top, stem_bot) = (sb + 4.0 * m.z, sb + 21.0 * m.z);
+                            if beat.notes.is_empty() {
+                                flush(&mut p, &mut group);
+                                let (g, f) = rest_glyph(val);
+                                p.push(Prim::Glyph { x: nx, y: sb + 13.0 * m.z, smufl: g, fallback: f, size: 18.0 * m.z, role: Role::Ink });
+                            } else {
+                                if val != NoteValue::Whole {
+                                    p.push(Prim::Line { x1: nx, y1: stem_top, x2: nx, y2: stem_bot, width: 1.25 * m.z, role: Role::Ink, dashed: false });
+                                }
+                                if beams(val) > 0 {
+                                    if group.first().is_some_and(|&(_, g0, _)| g0 / group_len != tick / group_len) {
+                                        flush(&mut p, &mut group);
+                                    }
+                                    group.push((nx, tick, beat));
+                                } else {
                                     flush(&mut p, &mut group);
                                 }
-                                group.push((nx, tick, beat));
-                            } else {
-                                flush(&mut p, &mut group);
+                            }
+                            for k in 0..beat.duration.dots {
+                                p.push(Prim::Circle { x: nx + (4.5 + 3.5 * k as f32) * m.z, y: stem_bot - 1.5 * m.z, r: 1.3 * m.z, role: Role::Ink });
+                            }
+                            // Tuplet numbers, centred under each complete run.
+                            let tk = beat.duration.tuplet;
+                            if tk != tuplet_kind || tuplet_run.len() as u8 >= tuplet_kind.0.max(1) {
+                                if tuplet_kind.0 > 1 && !tuplet_run.is_empty() {
+                                    let cxm = (tuplet_run[0] + tuplet_run[tuplet_run.len() - 1]) / 2.0;
+                                    p.push(Prim::Text { x: cxm, y: sb + 27.0 * m.z, text: tuplet_kind.0.to_string(), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
+                                }
+                                tuplet_run.clear();
+                                tuplet_kind = tk;
+                            }
+                            tuplet_run.push(nx);
+                        }
+                        if sf.drums {
+                            draw_drums(&mut p, beat, nx, st, gap, &m);
+                            tick += d;
+                            continue;
+                        }
+                        // Effects lane runs (palm mute, let ring).
+                        for (ri, on) in [beat.notes.iter().any(|n| n.effects.palm_mute), beat.notes.iter().any(|n| n.effects.let_ring)].into_iter().enumerate() {
+                            let slot = &mut runs[k][vi][ri];
+                            match (on, *slot) {
+                                (true, Some((s, a, _))) if s == si => *slot = Some((s, a, nx)),
+                                (true, _) => {
+                                    if let Some(r) = slot.take() { push_run(&mut systems, &mut p, si, r, ri, row_b, &m); }
+                                    *slot = Some((si, nx, nx));
+                                }
+                                (false, Some(r)) => {
+                                    push_run(&mut systems, &mut p, si, r, ri, row_b, &m);
+                                    *slot = None;
+                                }
+                                _ => {}
                             }
                         }
-                        for k in 0..beat.duration.dots {
-                            p.push(Prim::Circle { x: nx + (4.5 + 3.5 * k as f32) * m.z, y: stem_bot - 1.5 * m.z, r: 1.3 * m.z, role: Role::Ink });
-                        }
-                        // Tuplet numbers, centred under each complete run.
-                        let tk = beat.duration.tuplet;
-                        if tk != tuplet_kind || tuplet_run.len() as u8 >= tuplet_kind.0.max(1) {
-                            if tuplet_kind.0 > 1 && !tuplet_run.is_empty() {
-                                let cxm = (tuplet_run[0] + tuplet_run[tuplet_run.len() - 1]) / 2.0;
-                                p.push(Prim::Text { x: cxm, y: sb + 27.0 * m.z, text: tuplet_kind.0.to_string(), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
+                        for n in &beat.notes {
+                            let s = (n.string as usize).min(n_str - 1);
+                            let yy = ys(s);
+                            let txt = fret_text(n);
+                            let tw = txt.chars().count() as f32 * m.fret * 0.31;
+                            p.push(Prim::Text { x: nx, y: yy, text: txt, size: m.fret, bold: true, anchor: Anchor::Center, role: Role::Ink, knockout: true });
+                            let fx = &n.effects;
+                            // Ligado or slide from the previous note on this string.
+                            if let Some(pv) = prev[k][vi][s] {
+                                let (x1, x2) = if pv.system == si { (pv.x + 5.0 * m.z, nx - 5.0 * m.z) } else { (x0 + 2.0, nx - 5.0 * m.z) };
+                                if (pv.hammer || fx.hammer_destination) && x2 > x1 {
+                                    let cy = yy - 10.0 * m.z;
+                                    p.push(Prim::Curve { x1, y1: yy - 6.0 * m.z, cx1: x1 + (x2 - x1) * 0.25, cy1: cy, cx2: x1 + (x2 - x1) * 0.75, cy2: cy, x2, y2: yy - 6.0 * m.z, width: 1.5 * m.z, role: Role::Ink });
+                                }
+                                if pv.slide & 3 != 0 && x2 > x1 {
+                                    let up = n.fret >= pv.fret;
+                                    let d = 3.5 * m.z;
+                                    p.push(Prim::Line { x1: x1 + 2.0 * m.z, y1: if up { yy + d } else { yy - d }, x2: x2 - 2.0 * m.z, y2: if up { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
+                                }
                             }
-                            tuplet_run.clear();
-                            tuplet_kind = tk;
+                            let d = 3.5 * m.z;
+                            if fx.slide & 4 != 0 || fx.slide & 8 != 0 {
+                                let up = fx.slide & 8 != 0;
+                                p.push(Prim::Line { x1: nx + tw + 3.0 * m.z, y1: if up { yy + d } else { yy - d }, x2: nx + tw + 12.0 * m.z, y2: if up { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
+                            }
+                            if fx.slide & 16 != 0 || fx.slide & 32 != 0 {
+                                let from_below = fx.slide & 16 != 0;
+                                p.push(Prim::Line { x1: nx - tw - 12.0 * m.z, y1: if from_below { yy + d } else { yy - d }, x2: nx - tw - 3.0 * m.z, y2: if from_below { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
+                            }
+                            if let Some(bend) = fx.bend {
+                                let peak = bend.middle.max(bend.destination);
+                                let (bx, by) = (nx + tw + 2.0 * m.z, yy);
+                                let (tx, ty) = (bx + 9.0 * m.z, row_b + 6.0 * m.z);
+                                p.push(Prim::Curve { x1: bx, y1: by, cx1: tx, cy1: by, cx2: tx, cy2: by, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink });
+                                p.push(Prim::Line { x1: tx - 2.5 * m.z, y1: ty + 3.5 * m.z, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink, dashed: false });
+                                p.push(Prim::Line { x1: tx + 2.5 * m.z, y1: ty + 3.5 * m.z, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink, dashed: false });
+                                p.push(Prim::Text { x: tx, y: row_b - 1.0 * m.z, text: bend_label(peak), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
+                                if bend.destination + 0.1 < bend.middle {
+                                    let rx = tx + 9.0 * m.z;
+                                    p.push(Prim::Curve { x1: tx, y1: ty, cx1: rx, cy1: ty, cx2: rx, cy2: ty, x2: rx, y2: by - 7.0 * m.z, width: 1.5 * m.z, role: Role::Ink });
+                                }
+                            }
+                            if fx.vibrato {
+                                p.push(Prim::Text { x: nx + 4.0 * m.z, y: row_b, text: "∿∿".into(), size: m.small, bold: false, anchor: Anchor::Left, role: Role::Ink, knockout: false });
+                            }
+                            if fx.tapped {
+                                p.push(Prim::Text { x: nx, y: row_b, text: "T".into(), size: m.small, bold: true, anchor: Anchor::Center, role: Role::Ink, knockout: false });
+                            }
+                            prev[k][vi][s] = Some(Prev { system: si, x: nx, fret: n.fret, hammer: fx.hammer_origin, slide: fx.slide });
                         }
-                        tuplet_run.push(nx);
+                        tick += d;
                     }
-                    // Effects lane runs (palm mute, let ring).
-                    for (ri, on) in [beat.notes.iter().any(|n| n.effects.palm_mute), beat.notes.iter().any(|n| n.effects.let_ring)].into_iter().enumerate() {
-                        let slot = &mut runs[vi][ri];
-                        match (on, *slot) {
-                            (true, Some((s, a, _))) if s == si => *slot = Some((s, a, nx)),
-                            (true, _) => {
-                                if let Some(r) = slot.take() { push_run(&mut systems, &mut p, si, r, ri, row_b, &m); }
-                                *slot = Some((si, nx, nx));
-                            }
-                            (false, Some(r)) => {
-                                push_run(&mut systems, &mut p, si, r, ri, row_b, &m);
-                                *slot = None;
-                            }
-                            _ => {}
-                        }
+                    flush(&mut p, &mut group);
+                    if rhythm && vi == 0 && tuplet_kind.0 > 1 && !tuplet_run.is_empty() {
+                        let cxm = (tuplet_run[0] + tuplet_run[tuplet_run.len() - 1]) / 2.0;
+                        p.push(Prim::Text { x: cxm, y: sb + 27.0 * m.z, text: tuplet_kind.0.to_string(), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
                     }
-                    for n in &beat.notes {
-                        let s = (n.string as usize).min(n_str - 1);
-                        let yy = ys(s);
-                        let txt = fret_text(n);
-                        let tw = txt.chars().count() as f32 * m.fret * 0.31;
-                        p.push(Prim::Text { x: nx, y: yy, text: txt, size: m.fret, bold: true, anchor: Anchor::Center, role: Role::Ink, knockout: true });
-                        let fx = &n.effects;
-                        // Ligado or slide from the previous note on this string.
-                        if let Some(pv) = prev[vi][s] {
-                            let (x1, x2) = if pv.system == si { (pv.x + 5.0 * m.z, nx - 5.0 * m.z) } else { (x0 + 2.0, nx - 5.0 * m.z) };
-                            if (pv.hammer || fx.hammer_destination) && x2 > x1 {
-                                let cy = yy - 10.0 * m.z;
-                                p.push(Prim::Curve { x1, y1: yy - 6.0 * m.z, cx1: x1 + (x2 - x1) * 0.25, cy1: cy, cx2: x1 + (x2 - x1) * 0.75, cy2: cy, x2, y2: yy - 6.0 * m.z, width: 1.5 * m.z, role: Role::Ink });
-                            }
-                            if pv.slide & 3 != 0 && x2 > x1 {
-                                let up = n.fret >= pv.fret;
-                                let d = 3.5 * m.z;
-                                p.push(Prim::Line { x1: x1 + 2.0 * m.z, y1: if up { yy + d } else { yy - d }, x2: x2 - 2.0 * m.z, y2: if up { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
-                            }
-                        }
-                        let d = 3.5 * m.z;
-                        if fx.slide & 4 != 0 || fx.slide & 8 != 0 {
-                            let up = fx.slide & 8 != 0;
-                            p.push(Prim::Line { x1: nx + tw + 3.0 * m.z, y1: if up { yy + d } else { yy - d }, x2: nx + tw + 12.0 * m.z, y2: if up { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
-                        }
-                        if fx.slide & 16 != 0 || fx.slide & 32 != 0 {
-                            let from_below = fx.slide & 16 != 0;
-                            p.push(Prim::Line { x1: nx - tw - 12.0 * m.z, y1: if from_below { yy + d } else { yy - d }, x2: nx - tw - 3.0 * m.z, y2: if from_below { yy - d } else { yy + d }, width: 1.25 * m.z, role: Role::Ink, dashed: false });
-                        }
-                        if let Some(bend) = fx.bend {
-                            let peak = bend.middle.max(bend.destination);
-                            let (bx, by) = (nx + tw + 2.0 * m.z, yy);
-                            let (tx, ty) = (bx + 9.0 * m.z, row_b + 6.0 * m.z);
-                            p.push(Prim::Curve { x1: bx, y1: by, cx1: tx, cy1: by, cx2: tx, cy2: by, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink });
-                            p.push(Prim::Line { x1: tx - 2.5 * m.z, y1: ty + 3.5 * m.z, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink, dashed: false });
-                            p.push(Prim::Line { x1: tx + 2.5 * m.z, y1: ty + 3.5 * m.z, x2: tx, y2: ty, width: 1.5 * m.z, role: Role::Ink, dashed: false });
-                            p.push(Prim::Text { x: tx, y: row_b - 1.0 * m.z, text: bend_label(peak), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
-                            if bend.destination + 0.1 < bend.middle {
-                                let rx = tx + 9.0 * m.z;
-                                p.push(Prim::Curve { x1: tx, y1: ty, cx1: rx, cy1: ty, cx2: rx, cy2: ty, x2: rx, y2: by - 7.0 * m.z, width: 1.5 * m.z, role: Role::Ink });
-                            }
-                        }
-                        if fx.vibrato {
-                            p.push(Prim::Text { x: nx + 4.0 * m.z, y: row_b, text: "∿∿".into(), size: m.small, bold: false, anchor: Anchor::Left, role: Role::Ink, knockout: false });
-                        }
-                        if fx.tapped {
-                            p.push(Prim::Text { x: nx, y: row_b, text: "T".into(), size: m.small, bold: true, anchor: Anchor::Center, role: Role::Ink, knockout: false });
-                        }
-                        prev[vi][s] = Some(Prev { system: si, x: nx, fret: n.fret, hammer: fx.hammer_origin, slide: fx.slide });
-                    }
-                    tick += d;
-                }
-                flush(&mut p, &mut group);
-                if rhythm && vi == 0 && tuplet_kind.0 > 1 && !tuplet_run.is_empty() {
-                    let cxm = (tuplet_run[0] + tuplet_run[tuplet_run.len() - 1]) / 2.0;
-                    p.push(Prim::Text { x: cxm, y: sb + 27.0 * m.z, text: tuplet_kind.0.to_string(), size: m.small, bold: false, anchor: Anchor::Center, role: Role::Ink, knockout: false });
                 }
             }
             x = end;
         }
         // Close effect runs at the system end.
-        for v in runs.iter_mut() {
-            for (ri, slot) in v.iter_mut().enumerate() {
-                if let Some(r) = slot.take() {
-                    push_run(&mut systems, &mut p, si, r, ri, row_b, &m);
+        for (k, sf) in staves.iter().enumerate() {
+            for v in runs[k].iter_mut() {
+                for (ri, slot) in v.iter_mut().enumerate() {
+                    if let Some(r) = slot.take() {
+                        push_run(&mut systems, &mut p, si, r, ri, sf.row_b, &m);
+                    }
                 }
             }
-        }
-        // Right border.
-        if b1 < plans.len() {
-            p.push(Prim::Line { x1: x0 + sys_w, y1: st, x2: x0 + sys_w, y2: sb, width: 1.25, role: Role::Staff, dashed: false });
+            // Right border.
+            if b1 < plans.len() {
+                p.push(Prim::Line { x1: x0 + sys_w, y1: sf.st, x2: x0 + sys_w, y2: sf.sb, width: 1.25, role: Role::Staff, dashed: false });
+            }
         }
         doc_w = doc_w.max(x0 + sys_w + m.margin_r);
-        systems.push(System { x: x0, width: sys_w, top, bottom, staff_top: st, staff_bottom: if rhythm { sb + 22.0 * m.z } else { sb }, first_bar: b0, end_bar: b1, prims: p });
+        let staff_bottom = if rhythm { last_staff.sb + 22.0 * m.z } else { last_staff.sb };
+        systems.push(System { x: x0, width: sys_w, top, bottom, staff_top: first.st, staff_bottom, first_bar: b0, end_bar: b1, prims: p });
         y = bottom + m.sys_gap;
     }
     Layout { systems, columns, bars, width: doc_w, height: y - m.sys_gap + 12.0 * m.z, note_dx: m.note_dx }
+}
+
+/// A beat of drum hits on a five-line staff: filled heads for drums, crosses for cymbals and hi-hat,
+/// short ledger lines above or below the staff.
+fn draw_drums(p: &mut Vec<Prim>, beat: &Beat, nx: f32, st: f32, gap: f32, m: &M) {
+    let half = gap / 2.0;
+    for n in &beat.notes {
+        let Some(h) = n.drum else { continue };
+        let line = h.staff_line as i32;
+        let yy = st + line as f32 * half;
+        // Ledger lines for positions outside the five lines (0 = top line, 8 = bottom line).
+        let ledger = |p: &mut Vec<Prim>, l: i32| {
+            let ly = st + l as f32 * half;
+            p.push(Prim::Line { x1: nx - 6.5 * m.z, y1: ly, x2: nx + 6.5 * m.z, y2: ly, width: 1.0, role: Role::Staff, dashed: false });
+        };
+        let mut l = -2;
+        while l >= line {
+            ledger(p, l);
+            l -= 2;
+        }
+        let mut l = 10;
+        while l <= line {
+            ledger(p, l);
+            l += 2;
+        }
+        // A space wide and a little more, as engraved heads are (1.18 spaces in Bravura).
+        p.push(Prim::Notehead { x: nx, y: yy, w: gap * 1.25, cross: h.cross, role: Role::Ink });
+    }
 }
 
 fn push_run(_systems: &mut [System], p: &mut Vec<Prim>, _si: usize, run: (usize, f32, f32), kind: usize, row: f32, m: &M) {

@@ -6,4 +6,4 @@ pub mod layout;
 
 pub use cursor::{cursor_at, Cursor};
 pub use display::*;
-pub use layout::{layout, Mode, Options, View};
+pub use layout::{layout, layout_tracks, Mode, Options, View};

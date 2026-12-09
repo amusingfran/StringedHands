@@ -29,7 +29,11 @@ pub enum HubError {
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TrackInfo {
+    /// The track's name, or its instrument when the file leaves it unnamed.
     pub name: String,
+    /// The instrument the file names ("Drums", "Electric Bass"…), or the GM sound's family.
+    pub instrument: String,
+    pub drums: bool,
     pub strings: u32,
     /// Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
     pub tuning: Vec<String>,
@@ -65,6 +69,7 @@ pub enum Prim {
     Line { x1: f32, y1: f32, x2: f32, y2: f32, width: f32, role: Role, dashed: bool },
     Rect { x: f32, y: f32, w: f32, h: f32, role: Role },
     Circle { x: f32, y: f32, r: f32, role: Role },
+    Notehead { x: f32, y: f32, w: f32, cross: bool, role: Role },
     Curve { x1: f32, y1: f32, cx1: f32, cy1: f32, cx2: f32, cy2: f32, x2: f32, y2: f32, width: f32, role: Role },
     Text { x: f32, y: f32, text: String, size: f32, bold: bool, anchor: Anchor, role: Role, knockout: bool },
     Glyph { x: f32, y: f32, smufl: u32, fallback: u32, size: f32, role: Role },
@@ -126,6 +131,7 @@ fn prim(p: &sl::Prim) -> Prim {
         sl::Prim::Line { x1, y1, x2, y2, width, role: r, dashed } => Prim::Line { x1, y1, x2, y2, width, role: role(r), dashed },
         sl::Prim::Rect { x, y, w, h, role: r } => Prim::Rect { x, y, w, h, role: role(r) },
         sl::Prim::Circle { x, y, r: rad, role: r } => Prim::Circle { x, y, r: rad, role: role(r) },
+        sl::Prim::Notehead { x, y, w, cross, role: r } => Prim::Notehead { x, y, w, cross, role: role(r) },
         sl::Prim::Curve { x1, y1, cx1, cy1, cx2, cy2, x2, y2, width, role: r } => Prim::Curve { x1, y1, cx1, cy1, cx2, cy2, x2, y2, width, role: role(r) },
         sl::Prim::Text { x, y, text, size, bold, anchor, role: r, knockout } => Prim::Text {
             x, y, text, size, bold,
@@ -172,7 +178,9 @@ impl TabDocument {
                 .tracks
                 .iter()
                 .map(|t| TrackInfo {
-                    name: t.name.clone(),
+                    name: t.label(),
+                    instrument: if t.instrument.trim().is_empty() { gm_family(t.program, t.percussion).into() } else { t.instrument.trim().into() },
+                    drums: t.percussion,
                     strings: t.tuning.len() as u32,
                     tuning: t.tuning.iter().map(|&p| N[p as usize % 12].to_string()).collect(),
                     capo: t.capo as u32,
@@ -186,14 +194,20 @@ impl TabDocument {
 
     /// Lay out `track` (0-based). The cursor uses the latest layout.
     pub fn layout(&self, track: u32, view: ViewKind, mode: LayoutMode, width: f32, zoom: f32) -> LayoutInfo {
-        let track = (track as usize).min(self.song.tracks.len() - 1);
+        self.layout_tracks(vec![track], view, mode, width, zoom)
+    }
+
+    /// Lay out several tracks (0-based) stacked in one score, in the order given.
+    pub fn layout_tracks(&self, tracks: Vec<u32>, view: ViewKind, mode: LayoutMode, width: f32, zoom: f32) -> LayoutInfo {
+        let n = self.song.tracks.len();
+        let tracks: Vec<usize> = tracks.into_iter().map(|t| t as usize).filter(|&t| t < n).collect();
         let opts = sl::Options {
             view: match view { ViewKind::Tab => sl::View::Tab, ViewKind::TabRhythm => sl::View::TabRhythm },
             mode: match mode { LayoutMode::Page => sl::Mode::Page, LayoutMode::Line => sl::Mode::Line },
             width,
             zoom,
         };
-        let layout = sl::layout(&self.song, track, &opts);
+        let layout = sl::layout_tracks(&self.song, &tracks, &opts);
         let info = LayoutInfo {
             width: layout.width,
             height: layout.height,
@@ -268,4 +282,16 @@ impl TabDocument {
         let pi = st.map.bars.iter().position(|b| b.master == col.bar)?;
         Some(st.map.seconds_at(pi, col.tick))
     }
+}
+
+/// A General MIDI program's family, for tracks whose file names no instrument (GP6).
+fn gm_family(program: u8, drums: bool) -> &'static str {
+    if drums {
+        return "Drums";
+    }
+    const F: [&str; 16] = [
+        "Piano", "Chromatic percussion", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass",
+        "Reed", "Pipe", "Synth lead", "Synth pad", "Synth effects", "Ethnic", "Percussive", "Sound effects",
+    ];
+    F[(program as usize / 8).min(15)]
 }

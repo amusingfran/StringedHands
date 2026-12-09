@@ -101,7 +101,7 @@ fn notes_start_on_their_sample() {
         notes: vec![NoteEvent { at: 12_345, len: 4_800, pitch: 52, velocity: 0.8, track: 0, channel: 0, damp: 1.0 }],
         clicks: vec![],
         offs: vec![],
-        programs: vec![],
+        programs: vec![], owners: [None; 16],
         total_samples: 48_000,
     };
     let out = render_offline(score, 0.0, 24_000, &[100]);
@@ -117,7 +117,7 @@ fn synth_pitch_within_five_cents() {
             notes: vec![NoteEvent { at: 0, len: sr as u64, pitch, velocity: 0.8, track: 0, channel: 0, damp: 1.0 }],
             clicks: vec![],
             offs: vec![],
-            programs: vec![],
+            programs: vec![], owners: [None; 16],
             total_samples: sr as u64,
         };
         let out = render_offline(score, 0.0, sr as usize / 2, &[512]);

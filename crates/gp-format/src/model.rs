@@ -69,6 +69,8 @@ impl MasterBar {
 #[derive(Debug, Clone, Default)]
 pub struct Track {
     pub name: String,
+    /// The instrument the file names (GP7 "Drums", "Electric Bass"…); may be empty.
+    pub instrument: String,
     pub short_name: String,
     /// MIDI pitch per string, lowest string first (string index 0).
     pub tuning: Vec<u8>,
@@ -139,6 +141,17 @@ pub struct Note {
     /// Continues the previous note (do not re-attack).
     pub tie_destination: bool,
     pub effects: NoteEffects,
+    /// Sounding MIDI pitch when the file states it (GP7 pitched notes, drum hits). Wins over string + fret.
+    pub midi: Option<u8>,
+    /// Drum hits: position on the five-line staff (0 = top line, 8 = bottom line, odd = spaces).
+    pub drum: Option<DrumHead>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DrumHead {
+    pub staff_line: i8,
+    /// Cymbals and hi-hat: an X instead of a filled head.
+    pub cross: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -166,8 +179,21 @@ pub struct Bend {
 }
 
 impl Track {
+    /// What to call the track: its name, or its instrument when the name is empty or just "Track".
+    pub fn label(&self) -> String {
+        let n = self.name.trim();
+        if !n.is_empty() && !n.eq_ignore_ascii_case("track") {
+            return n.to_string();
+        }
+        let i = self.instrument.trim();
+        if !i.is_empty() { i.to_string() } else if self.percussion { "Drums".into() } else { "Track".into() }
+    }
+
     /// Sounding MIDI pitch of a note on this track.
     pub fn pitch(&self, n: &Note) -> Option<u8> {
+        if let Some(m) = n.midi {
+            return Some(m.min(127));
+        }
         let open = *self.tuning.get(n.string as usize)?;
         Some(open.saturating_add(self.capo).saturating_add(n.fret).min(127))
     }

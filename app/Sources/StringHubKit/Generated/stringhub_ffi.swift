@@ -1599,6 +1599,11 @@ public protocol PlayerProtocol: AnyObject, Sendable {
     func setClick(on: Bool) 
     
     /**
+     * The song click's volume, 0…1.
+     */
+    func setClickVolume(volume: Float) 
+    
+    /**
      * Loop between two playback times in seconds; `None` clears.
      */
     func setLoop(start: Double?, end: Double?) 
@@ -1606,6 +1611,11 @@ public protocol PlayerProtocol: AnyObject, Sendable {
     func setMutes(muted: [Bool]) 
     
     func setSound(kind: SoundKind) 
+    
+    /**
+     * Volume per track, 0…1 (1 = as written).
+     */
+    func setVolumes(volumes: [Float]) 
     
     func state()  -> TransportState
     
@@ -1717,6 +1727,16 @@ open func setClick(on: Bool)  {try! rustCall() {
 }
     
     /**
+     * The song click's volume, 0…1.
+     */
+open func setClickVolume(volume: Float)  {try! rustCall() {
+    uniffi_stringhub_ffi_fn_method_player_set_click_volume(self.uniffiClonePointer(),
+        FfiConverterFloat.lower(volume),$0
+    )
+}
+}
+    
+    /**
      * Loop between two playback times in seconds; `None` clears.
      */
 open func setLoop(start: Double?, end: Double?)  {try! rustCall() {
@@ -1737,6 +1757,16 @@ open func setMutes(muted: [Bool])  {try! rustCall() {
 open func setSound(kind: SoundKind)  {try! rustCall() {
     uniffi_stringhub_ffi_fn_method_player_set_sound(self.uniffiClonePointer(),
         FfiConverterTypeSoundKind_lower(kind),$0
+    )
+}
+}
+    
+    /**
+     * Volume per track, 0…1 (1 = as written).
+     */
+open func setVolumes(volumes: [Float])  {try! rustCall() {
+    uniffi_stringhub_ffi_fn_method_player_set_volumes(self.uniffiClonePointer(),
+        FfiConverterSequenceFloat.lower(volumes),$0
     )
 }
 }
@@ -2053,6 +2083,11 @@ public protocol TabDocumentProtocol: AnyObject, Sendable {
     func layout(track: UInt32, view: ViewKind, mode: LayoutMode, width: Float, zoom: Float)  -> LayoutInfo
     
     /**
+     * Lay out several tracks (0-based) stacked in one score, in the order given.
+     */
+    func layoutTracks(tracks: [UInt32], view: ViewKind, mode: LayoutMode, width: Float, zoom: Float)  -> LayoutInfo
+    
+    /**
      * Number of bars as played (repeats unrolled).
      */
     func playedBarCount()  -> UInt32
@@ -2192,6 +2227,21 @@ open func layout(track: UInt32, view: ViewKind, mode: LayoutMode, width: Float, 
     return try!  FfiConverterTypeLayoutInfo_lift(try! rustCall() {
     uniffi_stringhub_ffi_fn_method_tabdocument_layout(self.uniffiClonePointer(),
         FfiConverterUInt32.lower(track),
+        FfiConverterTypeViewKind_lower(view),
+        FfiConverterTypeLayoutMode_lower(mode),
+        FfiConverterFloat.lower(width),
+        FfiConverterFloat.lower(zoom),$0
+    )
+})
+}
+    
+    /**
+     * Lay out several tracks (0-based) stacked in one score, in the order given.
+     */
+open func layoutTracks(tracks: [UInt32], view: ViewKind, mode: LayoutMode, width: Float, zoom: Float) -> LayoutInfo  {
+    return try!  FfiConverterTypeLayoutInfo_lift(try! rustCall() {
+    uniffi_stringhub_ffi_fn_method_tabdocument_layout_tracks(self.uniffiClonePointer(),
+        FfiConverterSequenceUInt32.lower(tracks),
         FfiConverterTypeViewKind_lower(view),
         FfiConverterTypeLayoutMode_lower(mode),
         FfiConverterFloat.lower(width),
@@ -5370,7 +5420,15 @@ public func FfiConverterTypeTagCount_lower(_ value: TagCount) -> RustBuffer {
 
 
 public struct TrackInfo {
+    /**
+     * The track's name, or its instrument when the file leaves it unnamed.
+     */
     public var name: String
+    /**
+     * The instrument the file names ("Drums", "Electric Bass"…), or the GM sound's family.
+     */
+    public var instrument: String
+    public var drums: Bool
     public var strings: UInt32
     /**
      * Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
@@ -5380,11 +5438,19 @@ public struct TrackInfo {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, strings: UInt32, 
+    public init(
+        /**
+         * The track's name, or its instrument when the file leaves it unnamed.
+         */name: String, 
+        /**
+         * The instrument the file names ("Drums", "Electric Bass"…), or the GM sound's family.
+         */instrument: String, drums: Bool, strings: UInt32, 
         /**
          * Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
          */tuning: [String], capo: UInt32) {
         self.name = name
+        self.instrument = instrument
+        self.drums = drums
         self.strings = strings
         self.tuning = tuning
         self.capo = capo
@@ -5401,6 +5467,12 @@ extension TrackInfo: Equatable, Hashable {
         if lhs.name != rhs.name {
             return false
         }
+        if lhs.instrument != rhs.instrument {
+            return false
+        }
+        if lhs.drums != rhs.drums {
+            return false
+        }
         if lhs.strings != rhs.strings {
             return false
         }
@@ -5415,6 +5487,8 @@ extension TrackInfo: Equatable, Hashable {
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(name)
+        hasher.combine(instrument)
+        hasher.combine(drums)
         hasher.combine(strings)
         hasher.combine(tuning)
         hasher.combine(capo)
@@ -5431,6 +5505,8 @@ public struct FfiConverterTypeTrackInfo: FfiConverterRustBuffer {
         return
             try TrackInfo(
                 name: FfiConverterString.read(from: &buf), 
+                instrument: FfiConverterString.read(from: &buf), 
+                drums: FfiConverterBool.read(from: &buf), 
                 strings: FfiConverterUInt32.read(from: &buf), 
                 tuning: FfiConverterSequenceString.read(from: &buf), 
                 capo: FfiConverterUInt32.read(from: &buf)
@@ -5439,6 +5515,8 @@ public struct FfiConverterTypeTrackInfo: FfiConverterRustBuffer {
 
     public static func write(_ value: TrackInfo, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.instrument, into: &buf)
+        FfiConverterBool.write(value.drums, into: &buf)
         FfiConverterUInt32.write(value.strings, into: &buf)
         FfiConverterSequenceString.write(value.tuning, into: &buf)
         FfiConverterUInt32.write(value.capo, into: &buf)
@@ -6467,6 +6545,8 @@ public enum Prim {
     )
     case circle(x: Float, y: Float, r: Float, role: Role
     )
+    case notehead(x: Float, y: Float, w: Float, cross: Bool, role: Role
+    )
     case curve(x1: Float, y1: Float, cx1: Float, cy1: Float, cx2: Float, cy2: Float, x2: Float, y2: Float, width: Float, role: Role
     )
     case text(x: Float, y: Float, text: String, size: Float, bold: Bool, anchor: Anchor, role: Role, knockout: Bool
@@ -6499,13 +6579,16 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
         case 3: return .circle(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), r: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
-        case 4: return .curve(x1: try FfiConverterFloat.read(from: &buf), y1: try FfiConverterFloat.read(from: &buf), cx1: try FfiConverterFloat.read(from: &buf), cy1: try FfiConverterFloat.read(from: &buf), cx2: try FfiConverterFloat.read(from: &buf), cy2: try FfiConverterFloat.read(from: &buf), x2: try FfiConverterFloat.read(from: &buf), y2: try FfiConverterFloat.read(from: &buf), width: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
+        case 4: return .notehead(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), w: try FfiConverterFloat.read(from: &buf), cross: try FfiConverterBool.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
-        case 5: return .text(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), text: try FfiConverterString.read(from: &buf), size: try FfiConverterFloat.read(from: &buf), bold: try FfiConverterBool.read(from: &buf), anchor: try FfiConverterTypeAnchor.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf), knockout: try FfiConverterBool.read(from: &buf)
+        case 5: return .curve(x1: try FfiConverterFloat.read(from: &buf), y1: try FfiConverterFloat.read(from: &buf), cx1: try FfiConverterFloat.read(from: &buf), cy1: try FfiConverterFloat.read(from: &buf), cx2: try FfiConverterFloat.read(from: &buf), cy2: try FfiConverterFloat.read(from: &buf), x2: try FfiConverterFloat.read(from: &buf), y2: try FfiConverterFloat.read(from: &buf), width: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
-        case 6: return .glyph(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), smufl: try FfiConverterUInt32.read(from: &buf), fallback: try FfiConverterUInt32.read(from: &buf), size: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
+        case 6: return .text(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), text: try FfiConverterString.read(from: &buf), size: try FfiConverterFloat.read(from: &buf), bold: try FfiConverterBool.read(from: &buf), anchor: try FfiConverterTypeAnchor.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf), knockout: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 7: return .glyph(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), smufl: try FfiConverterUInt32.read(from: &buf), fallback: try FfiConverterUInt32.read(from: &buf), size: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -6544,8 +6627,17 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
             FfiConverterTypeRole.write(role, into: &buf)
             
         
-        case let .curve(x1,y1,cx1,cy1,cx2,cy2,x2,y2,width,role):
+        case let .notehead(x,y,w,cross,role):
             writeInt(&buf, Int32(4))
+            FfiConverterFloat.write(x, into: &buf)
+            FfiConverterFloat.write(y, into: &buf)
+            FfiConverterFloat.write(w, into: &buf)
+            FfiConverterBool.write(cross, into: &buf)
+            FfiConverterTypeRole.write(role, into: &buf)
+            
+        
+        case let .curve(x1,y1,cx1,cy1,cx2,cy2,x2,y2,width,role):
+            writeInt(&buf, Int32(5))
             FfiConverterFloat.write(x1, into: &buf)
             FfiConverterFloat.write(y1, into: &buf)
             FfiConverterFloat.write(cx1, into: &buf)
@@ -6559,7 +6651,7 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
             
         
         case let .text(x,y,text,size,bold,anchor,role,knockout):
-            writeInt(&buf, Int32(5))
+            writeInt(&buf, Int32(6))
             FfiConverterFloat.write(x, into: &buf)
             FfiConverterFloat.write(y, into: &buf)
             FfiConverterString.write(text, into: &buf)
@@ -6571,7 +6663,7 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
             
         
         case let .glyph(x,y,smufl,fallback,size,role):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(7))
             FfiConverterFloat.write(x, into: &buf)
             FfiConverterFloat.write(y, into: &buf)
             FfiConverterUInt32.write(smufl, into: &buf)
@@ -7142,6 +7234,56 @@ fileprivate struct FfiConverterOptionTypeEpubResource: FfiConverterRustBuffer {
         case 1: return try FfiConverterTypeEpubResource.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt32]
+
+    public static func write(_ value: [UInt32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt32.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceFloat: FfiConverterRustBuffer {
+    typealias SwiftType = [Float]
+
+    public static func write(_ value: [Float], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterFloat.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Float] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Float]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterFloat.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -8013,6 +8155,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_stringhub_ffi_checksum_method_player_set_click() != 32708) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_stringhub_ffi_checksum_method_player_set_click_volume() != 35059) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_stringhub_ffi_checksum_method_player_set_loop() != 57737) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -8020,6 +8165,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_method_player_set_sound() != 61820) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_stringhub_ffi_checksum_method_player_set_volumes() != 3808) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_method_player_state() != 1233) {
@@ -8068,6 +8216,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_method_tabdocument_layout() != 43271) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_stringhub_ffi_checksum_method_tabdocument_layout_tracks() != 24513) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_method_tabdocument_played_bar_count() != 38792) {

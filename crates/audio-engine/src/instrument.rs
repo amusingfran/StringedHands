@@ -60,8 +60,17 @@ impl Instrument {
         }
     }
 
+    /// MIDI control change (SoundFont only), e.g. 7 = channel volume.
+    pub fn controller(&mut self, channel: u8, cc: u8, value: u8) {
+        if let Instrument::SoundFont(s) = self {
+            s.synth.process_midi_message(channel as i32, 0xB0, cc as i32, value.min(127) as i32);
+        }
+    }
+
     pub fn note_on(&mut self, channel: u8, pitch: u8, velocity: f32, len: u64, damp: f32, track: u8) {
         match self {
+            // The plucked string has no drums: a drum hit as a pitched pluck would only confuse.
+            Instrument::Pluck(_) if channel == crate::schedule::DRUMS => {}
             Instrument::Pluck(s) => s.note_on(pitch, velocity, len, damp, track),
             Instrument::SoundFont(s) => s.synth.note_on(channel as i32, pitch as i32, (velocity * 127.0).clamp(1.0, 127.0) as i32),
         }

@@ -520,6 +520,7 @@ impl Builder {
         if title.is_empty() { title = h("piece"); }
         let track = Track {
             name: if h("instrument").is_empty() { "Guitar".into() } else { h("instrument") },
+            instrument: "Guitar".into(),
             short_name: "Gtr".into(),
             tuning: self.tuning.clone(),
             capo: 0,
@@ -829,7 +830,7 @@ impl Builder {
                 tapped: fx.tapped || all.tapped,
                 accent: fx.accent || all.accent,
             };
-            placed[n] = Some((Note { string: g, fret, tie_destination: tied == Some(g), effects: e }, *midi));
+            placed[n] = Some((Note { string: g, fret, tie_destination: tied == Some(g), effects: e, ..Default::default() }, *midi));
         }
         out.extend(placed.into_iter().flatten());
 
@@ -1344,7 +1345,7 @@ music = {
         assert_eq!(b0[4].notes[0].effects.slide, 1);
         let b1 = &s.tracks[0].bars[1].voices[0].beats;
         assert_eq!(b1[0].duration.tuplet, (6, 4));
-        assert_eq!(b1[0].notes[0], Note { string: 5, fret: 0, tie_destination: false, effects: Default::default() });
+        assert_eq!(b1[0].notes[0], Note { string: 5, fret: 0, ..Default::default() });
         // d' on the B string (fret 3) bent a tone to e'.
         let bend = b1[6].notes[0].effects.bend.unwrap();
         assert_eq!((bend.origin, bend.destination), (0.0, 2.0));

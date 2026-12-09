@@ -569,12 +569,7 @@ private struct ResourceSidebarRows: View {
         if let methodPath = activeMethodPath {
             MethodOutlineRows(path: methodPath)
         } else if hasActiveTab, let info = store.info {
-            Text("TRACKS")
-                .font(.ui(11.5, .semibold))
-                .tracking(0.9)
-                .foregroundStyle(Tokens.inkMuted.color)
-                .padding(.horizontal, 8)
-                .padding(.top, 4)
+            TracksHeader()
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 2, trailing: 4))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)

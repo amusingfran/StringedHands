@@ -25,6 +25,8 @@ pub enum Command {
     SynthGain(f32),
     ClickGain(f32),
     Mute { track: u8, muted: bool },
+    /// Track volume, 0…1 (1 = as written).
+    Volume { track: u8, gain: f32 },
     /// Loop [start, end) in score samples; `None` clears.
     Loop(Option<(u64, u64)>),
 }
@@ -75,6 +77,7 @@ pub struct Transport {
     synth_gain: f32,
     click_gain: f32,
     muted: [bool; MAX_TRACKS],
+    volumes: [f32; MAX_TRACKS],
     looping: Option<(u64, u64)>,
     /// Declicker: the last frame sent out, and an offset that carries it smoothly to zero after a
     /// cut (seek, loop wrap, pause, load), so a jump in the signal never reaches the speaker as a click.
@@ -102,6 +105,7 @@ impl Transport {
             synth_gain: 1.0,
             click_gain: 0.0,
             muted: [false; MAX_TRACKS],
+            volumes: [1.0; MAX_TRACKS],
             looping: None,
             last: [0.0; 2],
             declick: [0.0; 2],
@@ -137,6 +141,23 @@ impl Transport {
         self.clicks.iter_mut().for_each(|c| c.active = false);
     }
 
+    /// A track that owns its MIDI channels sets the channels' volume (GM default 100), so held notes
+    /// follow the slider at once; tracks sharing a channel scale their notes' velocity instead.
+    fn apply_volumes(&mut self) {
+        let Some(s) = self.score.as_deref() else { return };
+        for (ch, owner) in s.owners.iter().enumerate() {
+            let g = owner.map_or(1.0, |t| self.volumes.get(t as usize).copied().unwrap_or(1.0));
+            self.instrument.controller(ch as u8, 7, (100.0 * g).round().clamp(0.0, 127.0) as u8);
+        }
+    }
+
+    /// Velocity factor for a note of `track` on `channel`.
+    fn note_gain(&self, track: u8, channel: u8) -> f32 {
+        let owned = self.score.as_deref().is_some_and(|s| s.owners.get(channel as usize).copied().flatten() == Some(track));
+        let soundfont = matches!(*self.instrument, Instrument::SoundFont(_));
+        if owned && soundfont { 1.0 } else { self.volumes.get(track as usize).copied().unwrap_or(1.0) }
+    }
+
     fn drain(&mut self) {
         while let Ok(cmd) = self.commands.pop() {
             match cmd {
@@ -148,6 +169,7 @@ impl Transport {
                     self.playing = false;
                     self.looping = None;
                     self.seek(0);
+                    self.apply_volumes();
                 }
                 Command::Instrument(mut i) => {
                     i.set_gain(self.synth_gain);
@@ -158,6 +180,7 @@ impl Transport {
                     self.trash(Garbage::Instrument(old));
                     let p = self.pos;
                     self.seek(p);
+                    self.apply_volumes();
                 }
                 Command::Play => {
                     self.playing = self.score.is_some();
@@ -178,6 +201,12 @@ impl Transport {
                     if let Some(m) = self.muted.get_mut(track as usize) {
                         *m = muted;
                     }
+                }
+                Command::Volume { track, gain } => {
+                    if let Some(v) = self.volumes.get_mut(track as usize) {
+                        *v = gain.clamp(0.0, 1.5);
+                    }
+                    self.apply_volumes();
                 }
                 Command::Loop(l) => self.looping = l.filter(|(a, b)| b > a),
             }
@@ -225,7 +254,10 @@ impl Transport {
             }
             while let Some(e) = score.notes.get(self.note_i).filter(|e| e.at <= at) {
                 if !self.muted.get(e.track as usize).copied().unwrap_or(false) {
-                    self.instrument.note_on(e.channel, e.pitch, e.velocity, e.len, e.damp, e.track);
+                    let v = e.velocity * self.note_gain(e.track, e.channel);
+                    if v > 0.004 {
+                        self.instrument.note_on(e.channel, e.pitch, v, e.len, e.damp, e.track);
+                    }
                 }
                 self.note_i += 1;
             }

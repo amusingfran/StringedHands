@@ -116,11 +116,26 @@ pub fn parse(xml: &[u8]) -> Result<Song, Error> {
 
     // Tracks.
     let track_els: Vec<&El> = root.child("Tracks").map(|t| t.children("Track").collect()).unwrap_or_default();
+    let mut kits: Vec<Vec<KitPiece>> = Vec::new();
     for t in &track_els {
+        // GP6 keeps the sound in <GeneralMidi>; GP7 in <MidiConnection> and the first <Sound>.
         let gm = t.child("GeneralMidi");
-        let channel: u8 = gm.and_then(|g| g.text_of("PrimaryChannel")?.parse().ok()).unwrap_or(0);
+        let channel: u8 = gm
+            .and_then(|g| g.text_of("PrimaryChannel")?.parse().ok())
+            .or_else(|| t.path(&["MidiConnection", "PrimaryChannel"])?.text.trim().parse().ok())
+            .unwrap_or(0);
         let instrument = t.child("Instrument").and_then(|i| i.attr("ref")).unwrap_or("");
-        let percussion = gm.and_then(|g| g.attr("table")) == Some("Percussion") || channel == 9 || instrument.starts_with("drm");
+        let set_type = t.path(&["InstrumentSet", "Type"]).map(|e| e.text.trim()).unwrap_or("");
+        let percussion = gm.and_then(|g| g.attr("table")) == Some("Percussion")
+            || channel == 9
+            || instrument.starts_with("drm")
+            || set_type == "drumKit";
+        let gp7_program = t
+            .child("Sounds")
+            .and_then(|s| s.children("Sound").next())
+            .and_then(|s| s.path(&["MIDI", "Program"]))
+            .and_then(|e| e.text.trim().parse().ok());
+        kits.push(kit(t));
         let tuning: Vec<u8> = prop(t, "Tuning")
             .and_then(|p| p.text_of("Pitches"))
             .map(|s| s.split_whitespace().filter_map(|x| x.parse().ok()).collect())
@@ -130,11 +145,12 @@ pub fn parse(xml: &[u8]) -> Result<Song, Error> {
         }
         song.tracks.push(Track {
             name: t.text_of("Name").unwrap_or("").to_string(),
+            instrument: t.path(&["InstrumentSet", "Name"]).map(|e| e.text.trim().to_string()).unwrap_or_default(),
             short_name: t.text_of("ShortName").unwrap_or("").to_string(),
             tuning,
             capo: prop_num(t, "CapoFret", "Fret").unwrap_or(0),
             transpose: t.path(&["PartSounding", "TranspositionPitch"]).and_then(|e| e.text.trim().parse().ok()).unwrap_or(0),
-            program: gm.and_then(|g| g.text_of("Program")?.parse().ok()).unwrap_or(25),
+            program: gm.and_then(|g| g.text_of("Program")?.parse().ok()).or(gp7_program).unwrap_or(25),
             channel,
             percussion,
             bars: Vec::new(),
@@ -170,8 +186,9 @@ pub fn parse(xml: &[u8]) -> Result<Song, Error> {
         };
         let bar_ids = id_list(mb.text_of("Bars"));
         for (ti, track) in song.tracks.iter_mut().enumerate() {
+            let kit = if track.percussion { kits.get(ti).map(Vec::as_slice) } else { None };
             let bar = bar_ids.get(ti).and_then(|id| bars.get(id)).map(|b| {
-                read_bar(b, &voices, &beats, &notes, &rhythms, &mut song.warnings)
+                read_bar(b, &voices, &beats, &notes, &rhythms, kit, &mut song.warnings)
             });
             track.bars.push(bar.unwrap_or_default());
         }
@@ -186,6 +203,7 @@ fn read_bar(
     beats: &HashMap<&str, &El>,
     notes: &HashMap<&str, &El>,
     rhythms: &HashMap<&str, &El>,
+    kit: Option<&[KitPiece]>,
     w: &mut Vec<String>,
 ) -> Bar {
     let mut bar = Bar::default();
@@ -207,7 +225,7 @@ fn read_bar(
                 .child("PrimaryTuplet")
                 .and_then(|t| Some((t.attr("num")?.parse().ok()?, t.attr("den")?.parse().ok()?)))
                 .unwrap_or((1, 1));
-            let ns = id_list(be.text_of("Notes")).into_iter().filter_map(|nid| notes.get(nid)).filter_map(|n| read_note(n)).collect();
+            let ns = id_list(be.text_of("Notes")).into_iter().filter_map(|nid| notes.get(nid)).filter_map(|n| read_note(n, kit)).collect();
             voice.beats.push(Beat { duration: Duration { value, dots, tuplet }, notes: ns, grace: be.child("GraceNotes").is_some() });
         }
         bar.voices.push(voice);
@@ -215,7 +233,43 @@ fn read_bar(
     bar
 }
 
-fn read_note(n: &El) -> Option<Note> {
+/// One drum of a GP7 kit: what it plays and where it sits on the staff.
+#[derive(Debug, Clone, Copy)]
+struct KitPiece {
+    midi: u8,
+    head: DrumHead,
+}
+
+/// A GP7 kit's articulations in file order: notes point at them by index (`<InstrumentArticulation>`).
+fn kit(t: &El) -> Vec<KitPiece> {
+    let mut out = Vec::new();
+    let Some(elements) = t.path(&["InstrumentSet", "Elements"]) else { return out };
+    for e in elements.children("Element") {
+        let Some(arts) = e.child("Articulations") else { continue };
+        for a in arts.children("Articulation") {
+            let midi = a.text_of("OutputMidiNumber").and_then(|x| x.trim().parse().ok()).unwrap_or(0);
+            let staff_line = a.text_of("StaffLine").and_then(|x| x.trim().parse().ok()).unwrap_or(4);
+            let head = a.text_of("Noteheads").and_then(|x| x.split_whitespace().next()).unwrap_or("");
+            out.push(KitPiece { midi, head: DrumHead { staff_line, cross: head.contains('X') } });
+        }
+    }
+    out
+}
+
+fn read_note(n: &El, kit: Option<&[KitPiece]>) -> Option<Note> {
+    if let Some(kit) = kit {
+        // A drum hit: the kit says which drum and where it is drawn. GP6 kits (Element/Variation) are
+        // not mapped yet; their hits are skipped rather than played as the wrong drum.
+        let i: usize = n.text_of("InstrumentArticulation")?.trim().parse().ok()?;
+        let piece = kit.get(i).filter(|p| p.midi > 0)?;
+        return Some(Note {
+            midi: Some(piece.midi),
+            drum: Some(piece.head),
+            tie_destination: n.child("Tie").and_then(|t| t.attr("destination")) == Some("true"),
+            effects: NoteEffects { accent: n.child("Accent").is_some(), ..Default::default() },
+            ..Default::default()
+        });
+    }
     let string: u8 = prop_num(n, "String", "String")?;
     let fret: u8 = prop_num(n, "Fret", "Fret")?;
     let f = |name: &str| prop_num::<f32>(n, name, "Float");
@@ -228,6 +282,8 @@ fn read_note(n: &El) -> Option<Note> {
     Some(Note {
         string,
         fret,
+        midi: prop_num(n, "Midi", "Number"),
+        drum: None,
         tie_destination: n.child("Tie").and_then(|t| t.attr("destination")) == Some("true"),
         effects: NoteEffects {
             hammer_origin: prop_flag(n, "HopoOrigin"),

@@ -577,6 +577,11 @@ void uniffi_stringhub_ffi_fn_method_player_seek(void*_Nonnull ptr, double second
 void uniffi_stringhub_ffi_fn_method_player_set_click(void*_Nonnull ptr, int8_t on, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_CLICK_VOLUME
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_CLICK_VOLUME
+void uniffi_stringhub_ffi_fn_method_player_set_click_volume(void*_Nonnull ptr, float volume, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_LOOP
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_LOOP
 void uniffi_stringhub_ffi_fn_method_player_set_loop(void*_Nonnull ptr, RustBuffer start, RustBuffer end, RustCallStatus *_Nonnull out_status
@@ -590,6 +595,11 @@ void uniffi_stringhub_ffi_fn_method_player_set_mutes(void*_Nonnull ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_SOUND
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_SOUND
 void uniffi_stringhub_ffi_fn_method_player_set_sound(void*_Nonnull ptr, RustBuffer kind, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_VOLUMES
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_SET_VOLUMES
+void uniffi_stringhub_ffi_fn_method_player_set_volumes(void*_Nonnull ptr, RustBuffer volumes, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_PLAYER_STATE
@@ -705,6 +715,11 @@ RustBuffer uniffi_stringhub_ffi_fn_method_tabdocument_info(void*_Nonnull ptr, Ru
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_TABDOCUMENT_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_TABDOCUMENT_LAYOUT
 RustBuffer uniffi_stringhub_ffi_fn_method_tabdocument_layout(void*_Nonnull ptr, uint32_t track, RustBuffer view, RustBuffer mode, float width, float zoom, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_TABDOCUMENT_LAYOUT_TRACKS
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_TABDOCUMENT_LAYOUT_TRACKS
+RustBuffer uniffi_stringhub_ffi_fn_method_tabdocument_layout_tracks(void*_Nonnull ptr, RustBuffer tracks, RustBuffer view, RustBuffer mode, float width, float zoom, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_METHOD_TABDOCUMENT_PLAYED_BAR_COUNT
@@ -1435,6 +1450,12 @@ uint16_t uniffi_stringhub_ffi_checksum_method_player_set_click(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_CLICK_VOLUME
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_CLICK_VOLUME
+uint16_t uniffi_stringhub_ffi_checksum_method_player_set_click_volume(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_LOOP
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_LOOP
 uint16_t uniffi_stringhub_ffi_checksum_method_player_set_loop(void
@@ -1450,6 +1471,12 @@ uint16_t uniffi_stringhub_ffi_checksum_method_player_set_mutes(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_SOUND
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_SOUND
 uint16_t uniffi_stringhub_ffi_checksum_method_player_set_sound(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_VOLUMES
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_PLAYER_SET_VOLUMES
+uint16_t uniffi_stringhub_ffi_checksum_method_player_set_volumes(void
     
 );
 #endif
@@ -1546,6 +1573,12 @@ uint16_t uniffi_stringhub_ffi_checksum_method_tabdocument_info(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_TABDOCUMENT_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_TABDOCUMENT_LAYOUT
 uint16_t uniffi_stringhub_ffi_checksum_method_tabdocument_layout(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_TABDOCUMENT_LAYOUT_TRACKS
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_METHOD_TABDOCUMENT_LAYOUT_TRACKS
+uint16_t uniffi_stringhub_ffi_checksum_method_tabdocument_layout_tracks(void
     
 );
 #endif

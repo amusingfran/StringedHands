@@ -146,6 +146,9 @@ struct HubCommands: Commands {
             let ready = store.document != nil
             item((track ? library.audio.isPlaying : store.isPlaying) ? "Pause" : "Play", .playPause, disabled: !ready && !track)
             item("Go to Start", .goToStart, disabled: !ready && !track)
+            item("Previous Bar", .previousBar, disabled: !ready)
+            item("Next Bar", .nextBar, disabled: !ready)
+            item(store.click ? "Turn Song Click Off" : "Turn Song Click On", .songClick, disabled: !ready)
             Divider()
             item("Slower", .slower, disabled: !ready && !track)
             item("Faster", .faster, disabled: !ready && !track)

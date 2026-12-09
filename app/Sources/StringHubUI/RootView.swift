@@ -236,50 +236,6 @@ struct HubSegmented<T: Hashable>: View {
 
 // MARK: - Track Inspector Rows (rendered inside the floating sidebar List)
 
-struct TrackRow: View {
-    @Environment(HubStore.self) private var store
-    let index: Int
-    let track: TrackInfo
-
-    var body: some View {
-        let selected = store.selectedTrack == index
-        let silenced = store.isSilenced(index)
-        HStack(spacing: 8) {
-            HubIcon("guitars", size: 15, filled: selected)
-                .foregroundStyle(silenced ? Tokens.inkMuted.color : Tokens.hueTabs.color)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(track.name.isEmpty ? "Track \(index + 1)" : track.name)
-                    .font(.hub(TypeScale.body, selected ? .semibold : .regular))
-                    .strikethrough(store.muted[index])
-                    .foregroundStyle(silenced ? Tokens.inkMuted.color : Tokens.inkPrimary.color)
-                    .lineLimit(1)
-                Text("\(track.strings) str · \(track.tuning.joined(separator: " "))")
-                    .font(.ui(12))
-                    .foregroundStyle(Tokens.inkMuted.color)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            HStack(spacing: 3) {
-                MSToggle(letter: "M", on: store.muted[index], kind: .mute) { store.toggleMute(index) }
-                MSToggle(letter: "S", on: store.soloed[index], kind: .solo) { store.toggleSolo(index) }
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(selected ? Tokens.washTabs.color : .clear, in: .rect(cornerRadius: 8))
-        .overlay {
-            if selected {
-                RoundedRectangle(cornerRadius: 8).strokeBorder(Tokens.hueTabs.color.opacity(0.25), lineWidth: 1)
-            }
-        }
-        .contentShape(.rect(cornerRadius: 8))
-        .onTapGesture { store.selectedTrack = index }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Track \(track.name)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 /// Tactile M / S switches (26 × 22 pt). Never colour alone: M strikes the name, S uses warm fill + border.
 struct MSToggle: View {
     enum Kind { case mute, solo }
@@ -330,6 +286,7 @@ struct CenterColumn: View {
                 HeaderStrip()
                 Hairline()
                 TabCanvas()
+                    .overlay(alignment: .bottomTrailing) { FollowButton() }
                 Hairline()
                 TransportBar()
             }
@@ -371,6 +328,7 @@ struct HeaderStrip: View {
                     .background(Tokens.washTabs.color, in: Capsule())
             }
             Spacer(minLength: 8)
+            ZoomControl()
             Picker("Layout", selection: $store.mode) {
                 Text("Page").tag(LayoutMode.page)
                 Text("Line").tag(LayoutMode.line)
@@ -439,10 +397,7 @@ struct TransportBar: View {
 
             IconButton(symbol: "backward.end.fill", label: "Go to start  ↩") { store.goToStart() }
 
-            Text(store.barLabel)
-                .font(.hub(TypeScale.small, .medium))
-                .frame(minWidth: 110, alignment: .leading)
-                .padding(.leading, 4)
+            BarStepper()
 
             Hairline(vertical: true).frame(height: 20)
 
@@ -459,13 +414,11 @@ struct TransportBar: View {
 
             Hairline(vertical: true).frame(height: 20)
             LoopControl()
+            CuesControl()
             RecordingControl()
             Spacer(minLength: 8)
 
-            IconButton(symbol: "metronome", label: store.click ? "Song click: on" : "Song click: off", active: store.click, hue: Tokens.hueTools) {
-                store.click.toggle()
-            }
-            .accessibilityValue(store.click ? "on" : "off")
+            SongClickControl()
 
             Menu {
                 Picker("Sound", selection: $store.sound) {

@@ -47,6 +47,10 @@ impl Player {
     pub fn seek(&self, seconds: f64) { host().post(Msg::Seek(seconds)); }
     pub fn set_click(&self, on: bool) { host().post(Msg::Click(on)); }
     pub fn set_mutes(&self, muted: Vec<bool>) { host().post(Msg::Mutes(muted)); }
+    /// Volume per track, 0…1 (1 = as written).
+    pub fn set_volumes(&self, volumes: Vec<f32>) { host().post(Msg::Volumes(volumes)); }
+    /// The song click's volume, 0…1.
+    pub fn set_click_volume(&self, volume: f32) { host().post(Msg::ClickVolume(volume)); }
     pub fn set_sound(&self, kind: SoundKind) { host().post(Msg::Sound(kind)); }
     /// Loop between two playback times in seconds; `None` clears.
     pub fn set_loop(&self, start: Option<f64>, end: Option<f64>) {

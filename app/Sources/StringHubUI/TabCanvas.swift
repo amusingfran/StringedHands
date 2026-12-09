@@ -61,6 +61,7 @@ final class TabDocumentView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+
     func setLayout(_ l: LayoutInfo) {
         layout = l
         prims.removeAll()
@@ -140,6 +141,24 @@ final class TabDocumentView: NSView {
         case let .rect(x, y, w, h, role):
             ctx.setFillColor(color(role).cgColor)
             ctx.fill(CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h)))
+        case let .notehead(x, y, w, cross, role):
+            let c = CGPoint(x: CGFloat(x), y: CGFloat(y)), w = CGFloat(w)
+            ctx.saveGState()
+            if cross {
+                let r = w * 0.4, v = r * 0.85
+                ctx.setStrokeColor(color(role).cgColor)
+                ctx.setLineWidth(w * 0.13)
+                ctx.setLineCap(.round)
+                ctx.strokeLineSegments(between: [CGPoint(x: c.x - r, y: c.y - v), CGPoint(x: c.x + r, y: c.y + v),
+                                                 CGPoint(x: c.x - r, y: c.y + v), CGPoint(x: c.x + r, y: c.y - v)])
+            } else {
+                // Tilted up to the right (y grows downward here).
+                ctx.translateBy(x: c.x, y: c.y)
+                ctx.rotate(by: -20 * .pi / 180)
+                ctx.setFillColor(color(role).cgColor)
+                ctx.fillEllipse(in: CGRect(x: -w / 2, y: -w * 0.34, width: w, height: w * 0.68))
+            }
+            ctx.restoreGState()
         case let .circle(x, y, r, role):
             ctx.setFillColor(color(role).cgColor)
             ctx.fillEllipse(in: CGRect(x: CGFloat(x - r), y: CGFloat(y - r), width: CGFloat(2 * r), height: CGFloat(2 * r)))
@@ -291,9 +310,41 @@ public final class TabCanvasNSView: NSScrollView {
         drawsBackground = true
         backgroundColor = Tokens.surfaceCanvas.nsColor
         borderType = .noBorder
+        NotificationCenter.default.addObserver(self, selector: #selector(liveScrollStarted(_:)), name: NSScrollView.willStartLiveScrollNotification, object: self)
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+
+    // Scrolling by hand while the song plays stops the view from following the cursor, so the
+    // score stays where the user put it (it used to spring back every frame).
+    public override func scrollWheel(with event: NSEvent) {
+        if store?.isPlaying == true, event.phase != [] || event.momentumPhase == [] {
+            userScrolled()
+        }
+        super.scrollWheel(with: event)
+    }
+
+    // Pinch to zoom the score. The layout is redone at each 5 % step (about a millisecond).
+    private var pinchStart: Double = 1
+    public override func magnify(with event: NSEvent) {
+        guard let store else { return super.magnify(with: event) }
+        if event.phase == .began { pinchStart = store.zoom }
+        pinchStart *= 1 + Double(event.magnification)
+        let z = (min(3.0, max(0.5, pinchStart)) * 20).rounded() / 20
+        if z != store.zoom { store.zoom = z }
+    }
+
+    @objc private func liveScrollStarted(_ n: Notification) {
+        if store?.isPlaying == true { userScrolled() }
+    }
+
+    private func userScrolled() {
+        guard let store, store.followPlayback else { return }
+        store.followPlayback = false
+        // Stop an animated follow that is still running.
+        contentView.setBoundsOrigin(contentView.bounds.origin)
+    }
 
     var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -306,11 +357,11 @@ public final class TabCanvasNSView: NSScrollView {
     func refresh() {
         guard let store, let document = store.document else { return }
         let width = Float(contentSize.width)
-        let k = "\(ObjectIdentifier(document).hashValue)|\(store.selectedTrack)|\(store.view)|\(store.mode)|\(store.zoom)|\(store.mode == .page ? Int(width) : 0)"
+        let k = "\(ObjectIdentifier(document).hashValue)|\(store.shownTracks)|\(store.view)|\(store.mode)|\(store.zoom)|\(store.mode == .page ? Int(width) : 0)"
         if k != key, width > 100 {
             key = k
             doc.store = store
-            doc.setLayout(document.layout(track: UInt32(store.selectedTrack), view: store.view, mode: store.mode, width: width, zoom: Float(store.zoom)))
+            doc.setLayout(document.layoutTracks(tracks: store.shownTracks.map(UInt32.init), view: store.view, mode: store.mode, width: width, zoom: Float(store.zoom)))
             lastLoopKey = ""
         }
         updateLoop()
@@ -356,7 +407,7 @@ public final class TabCanvasNSView: NSScrollView {
     @objc private func tick(_ l: CADisplayLink) {
         meter.tick(l)
         guard let store else { return }
-        place(store.heardPosition(), scroll: true)
+        place(store.heardPosition(), scroll: store.followPlayback)
         if !store.isPlaying { setPlaying(false) }
     }
 
@@ -411,7 +462,7 @@ public struct TabCanvas: NSViewRepresentable {
     }
 
     public func updateNSView(_ v: TabCanvasNSView, context: Context) {
-        _ = (store.selectedTrack, store.view, store.mode, store.zoom, store.isPlaying, store.loopOn, store.loopStart, store.loopEnd, store.currentBar, store.seekToken, store.document.map(ObjectIdentifier.init))
+        _ = (store.shownTracks, store.followPlayback, store.view, store.mode, store.zoom, store.isPlaying, store.loopOn, store.loopStart, store.loopEnd, store.currentBar, store.seekToken, store.document.map(ObjectIdentifier.init))
         v.store = store
         v.doc.lineOpacity = CGFloat(lineOpacity)
         v.refresh()
