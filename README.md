@@ -3,7 +3,7 @@
 App nativa de macOS para practicar guitarra sin salir de una sola ventana:
 - tablaturas Guitar Pro sincronizadas con audio o YouTube;
 - metrónomo polirrítmico (Polymeter) y afinador;
-- biblioteca de métodos en PDF y EPUB, y de videos;
+- biblioteca de métodos en PDF y EPUB, de videos y de audio (los tracks de tus libros), con carpetas;
 - rutinas guiadas por bloques y diario de práctica en Markdown;
 - estadísticas y entrenador de diapasón.
 
@@ -30,12 +30,16 @@ La app no trae música ni libros: cada quien usa los suyos. La primera vez que l
 
 - **Add files** (o el **+** junto a LIBRARY en la barra lateral): eliges tabs, métodos o carpetas enteras. La app los **copia** a tu carpeta de datos y no toca los originales.
 - **Arrastrar y soltar:** arrastra archivos o carpetas a la ventana.
-- **Formatos:** Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) y ejercicios LilyPond (`.ly`) van a `Tabs/`; los PDF y EPUB van a `Methods/`.
+- **Formatos:** Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) y ejercicios LilyPond (`.ly`) van a `Tabs/`; los PDF y EPUB van a `Methods/`; el audio (`.mp3`, `.m4a`, `.wav`, `.aiff`, `.flac`) va a `Audio/`. Una carpeta añadida conserva su nombre, así los tracks de un libro quedan juntos.
+- **Carpetas:** en Tabs, Methods, Videos y Audio puedes crear carpetas (por ejemplo «Ejercicios» y «Canciones»), entrar en ellas, añadir archivos directamente ahí y arrastrar un archivo sobre una carpeta para moverlo; sus etiquetas se conservan.
 - **Videos:** son enlaces de YouTube; se añaden desde la sección Videos.
 - **Calibre:** si tienes una biblioteca de Calibre, enlázala en Settings › Library. La app solo la lee y puede filtrar los libros por etiqueta.
 - **A mano:** también puedes copiar archivos con el Finder dentro de la carpeta de datos («Show folder in Finder»). La app los detecta al actualizar.
 
 ¿Quieres cambiar de carpeta? Settings › Library.
+
+### Tocar con la grabación (tab + mp3)
+En el reproductor de una tab, **Play along** te deja elegir la grabación (la canción o el track del libro). La grabación suena en lugar del sonido interno y la tab la sigue. Para sincronizarlas, pulsa **Tap to sync** y presiona **T** al inicio de cada compás mientras suena: la tab sigue el tempo real de la grabación aunque acelere o frene. Speed (sin cambiar el tono), Repeat y Section funcionan también sobre la grabación. La sincronización se guarda junto a la tab en `Canción.sync.md`.
 
 ## Capturas
 | | |

@@ -145,6 +145,20 @@ public final class AudioTrackPlayer {
         if isPlaying { schedule(from: currentTime()); node.play() }
     }
 
+    /// Set the section directly (seconds into the file); nil clears it.
+    public func setSection(_ r: (Double, Double)?) {
+        sectionStart = r?.0
+        sectionEnd = r?.1
+        if isPlaying { schedule(from: currentTime()); node.play() }
+    }
+
+    /// Repeat without remembering it (the tab player owns its own Repeat setting).
+    public func setRepeat(_ on: Bool) {
+        guard on != repeatOn else { return }
+        repeatOn = on
+        if isPlaying { schedule(from: currentTime()); node.play() }
+    }
+
     public func clearSection() {
         sectionStart = nil
         sectionEnd = nil

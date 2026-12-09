@@ -315,6 +315,7 @@ struct MSToggle: View {
 
 struct CenterColumn: View {
     @Environment(HubStore.self) private var store
+    @Environment(LibraryModel.self) private var lib
 
     var body: some View {
         VStack(spacing: 0) {
@@ -334,6 +335,10 @@ struct CenterColumn: View {
             }
         }
         .background(Tokens.surfaceCanvas.color)
+        // A tab's recording is attached once the tab is loaded (the sync needs its bar times).
+        .task(id: store.state == .ready ? store.fileURL : nil) {
+            if store.state == .ready { lib.tabSync.load(tab: store.fileURL) }
+        }
     }
 }
 
@@ -444,6 +449,7 @@ struct TransportBar: View {
 
             Hairline(vertical: true).frame(height: 20)
             LoopControl()
+            RecordingControl()
             Spacer(minLength: 8)
 
             IconButton(symbol: "metronome", label: store.click ? "Song click: on" : "Song click: off", active: store.click, hue: Tokens.hueTools) {

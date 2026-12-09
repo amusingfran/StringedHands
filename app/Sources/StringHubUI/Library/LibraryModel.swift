@@ -104,6 +104,8 @@ extension ItemKind {
 public final class LibraryModel {
     /// The practice-audio player (one track at a time; keeps playing while you browse).
     public let audio = AudioTrackPlayer()
+    /// The open tab's recording and its sync points.
+    let tabSync = TabSync()
     public let session: SessionStore
     public var hub: HubStore { session.hub }
 
@@ -147,6 +149,7 @@ public final class LibraryModel {
         self.indexURL = indexURL ?? Self.defaultIndexURL
         session.openResourceName = { [weak self] in self?.resourceName }
         session.onBlockStart = { [weak self] i in self?.openBlock(i) }
+        tabSync.bind(session.hub, root: root)
     }
 
     public var root: URL { session.dataFolder }
@@ -408,9 +411,11 @@ public final class LibraryModel {
         do {
             try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.moveItem(at: src, to: dst)
-            let ex = src.deletingPathExtension().appendingPathExtension("exercises.md")
-            if fm.fileExists(atPath: ex.path) {
-                try? fm.moveItem(at: ex, to: dst.deletingPathExtension().appendingPathExtension("exercises.md"))
+            for side in ["exercises.md", "sync.md"] {
+                let ex = src.deletingPathExtension().appendingPathExtension(side)
+                if fm.fileExists(atPath: ex.path) {
+                    try? fm.moveItem(at: ex, to: dst.deletingPathExtension().appendingPathExtension(side))
+                }
             }
         } catch {
             session.message = "Could not move “\(name)”: \(error.localizedDescription)"

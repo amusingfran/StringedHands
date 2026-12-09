@@ -2,6 +2,21 @@ import Foundation
 import Observation
 import QuartzCore
 
+/// Something other than the synth that plays the piece and tells where it is, in score seconds:
+/// a recording synced to the tab. While set, the synth stays silent and the cursor follows it.
+@MainActor
+public protocol ExternalTransport: AnyObject {
+    var isRunning: Bool { get }
+    func play(fromScore seconds: Double)
+    func pause()
+    func seek(score seconds: Double)
+    /// Where the listener is, in score seconds at 100 %.
+    func scoreTime() -> Double
+    func setRate(_ rate: Double)
+    /// Repeat `range` (score seconds) or, without one, the whole recording; nil `repeating` = off.
+    func setLoop(_ range: (Double, Double)?, repeating: Bool)
+}
+
 /// Single source of truth for the player UI. Talks to Rust only through `TabDocument` and `Player`.
 @MainActor
 @Observable
@@ -46,6 +61,18 @@ public final class HubStore {
     public var message: String?
     /// Called whenever the song starts playing (the session starts its clock).
     @ObservationIgnored public var onPlay: (() -> Void)?
+    /// A synced recording playing in place of the synth (see `ExternalTransport`).
+    public private(set) var external: ExternalTransport?
+
+    /// Play the piece from a synced recording (or, with nil, from the synth again). Speed goes back
+    /// to 100 % in the score: with a recording, speed is the recording's rate.
+    public func setExternal(_ x: ExternalTransport?) {
+        if isPlaying { pause() }
+        if x != nil && speed != 1 { setSpeed(1) }
+        external = x
+        x?.setRate(speed)
+        pushLoop()
+    }
 
     @ObservationIgnored public let player: Player
     /// False in previews and tests: no audio stream is ever opened.
@@ -121,6 +148,8 @@ public final class HubStore {
     private func adopt(_ doc: TabDocument, url: URL) {
         document = doc
         let i = doc.info()
+        external?.pause()
+        external = nil
         info = i
         fileURL = url
         selectedTrack = 0
@@ -170,6 +199,13 @@ public final class HubStore {
 
     public func play() {
         guard document != nil, audioEnabled else { return }
+        if let x = external {
+            x.play(fromScore: heardNow)
+            playStartedAt = CACurrentMediaTime()
+            isPlaying = true
+            onPlay?()
+            return
+        }
         player.play()
         isPlaying = true
         playStartedAt = CACurrentMediaTime()
@@ -180,6 +216,12 @@ public final class HubStore {
 
     public func pause() {
         guard isPlaying else { return }
+        if let x = external {
+            x.pause()
+            heardNow = x.scoreTime()
+            isPlaying = false
+            return
+        }
         player.pause()
         isPlaying = false
         if let a = activity { ProcessInfo.processInfo.endActivity(a) }
@@ -191,7 +233,7 @@ public final class HubStore {
     }
 
     public func seek(_ seconds: Double) {
-        if audioEnabled { player.seek(seconds: seconds) }
+        if let x = external { x.seek(score: seconds) } else if audioEnabled { player.seek(seconds: seconds) }
         heardNow = seconds
         lastPos = -1
         seekToken &+= 1
@@ -201,6 +243,12 @@ public final class HubStore {
     /// Where the listener is now: the engine's position extrapolated with the host clock between audio
     /// callbacks, minus the output latency the driver reports. Call once per display frame.
     public func heardPosition() -> Double {
+        if let x = external {
+            heardNow = max(0, x.scoreTime())
+            if isPlaying && !x.isRunning { isPlaying = false }
+            updateBar()
+            return heardNow
+        }
         let st = player.state()
         let now = CACurrentMediaTime()
         if st.position != lastPos {
@@ -261,6 +309,11 @@ public final class HubStore {
         guard let doc = document else { return }
         let s = min(1.25, max(0.5, (s * 20).rounded() / 20))
         guard s != speed else { return }
+        if let x = external {
+            speed = s
+            x.setRate(s)
+            return
+        }
         let ratio = speed / s
         let at = heardNow * ratio
         doc.setSpeed(speed: s)
@@ -333,6 +386,10 @@ public final class HubStore {
 
     private func pushLoop() {
         guard audioEnabled else { return }
+        if let x = external {
+            if let a = loopStart, let b = loopEnd { x.setLoop((a, b), repeating: loopOn) } else { x.setLoop(nil, repeating: loopOn) }
+            return
+        }
         if loopOn, let a = loopStart, let b = loopEnd {
             player.setLoop(start: a, end: b)
         } else if loopOn, let whole = wholePiece() {
