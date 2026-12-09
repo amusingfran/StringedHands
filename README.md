@@ -62,3 +62,6 @@ La app guarda todo en archivos normales dentro de una carpeta que eliges (por de
 | Space Grotesk, Geist y Bravura (SMuFL) | SIL OFL 1.1 | se descargan con `fetch-assets.sh` |
 | GeneralUser GS 2.0.3 | licencia libre del autor | se descarga con `fetch-assets.sh` |
 | TimGM6mb | GPL-2 | se descarga con `fetch-assets.sh` |
+
+## Licencia
+El código de String Hub se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan sus propias licencias (tabla de arriba).
