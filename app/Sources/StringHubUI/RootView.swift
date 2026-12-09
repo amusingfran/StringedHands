@@ -414,6 +414,16 @@ struct HeaderStrip: View {
 struct TransportBar: View {
     @Environment(HubStore.self) private var store
 
+    /// The sound's name, or what is happening to it while its SoundFont is not here yet.
+    private var soundLabel: String {
+        guard store.sound != .synthetic else { return store.sound.label }
+        switch store.soundFonts.state {
+        case .ready, .missing: return store.sound.label
+        case .downloading(let f): return "Downloading \(Int(f * 100)) %"
+        case .failed: return "Synthetic (download failed)"
+        }
+    }
+
     var body: some View {
         @Bindable var store = store
         HStack(spacing: 8) {
@@ -462,11 +472,15 @@ struct TransportBar: View {
                     ForEach([SoundKind.realistic, .light, .synthetic], id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.inline)
+                if case .failed = store.soundFonts.state {
+                    Divider()
+                    Button("Download the guitar sounds again") { store.downloadSounds() }
+                }
             } label: {
                 HStack(spacing: 5) {
                     HubIcon("guitars", size: 15, filled: true)
                         .foregroundStyle(Tokens.hueTabs.color)
-                    Text(store.sound.label)
+                    Text(soundLabel)
                         .font(.ui(12, .medium))
                         .foregroundStyle(Tokens.inkPrimary.color)
                 }
@@ -480,7 +494,9 @@ struct TransportBar: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Sound: \(store.sound.label)")
+            .help(store.soundFonts.state == .ready || store.sound == .synthetic
+                  ? "Sound: \(store.sound.label)"
+                  : "The guitar sounds (\(SoundFonts.totalMegabytes) MB) download on first launch; the synthetic sound plays meanwhile.")
             .accessibilityLabel("Sound, \(store.sound.label)")
         }
         .padding(.horizontal, 12)

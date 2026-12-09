@@ -84,18 +84,30 @@ public final class HubStore {
 
     public init(soundDirectory: URL? = nil, audioEnabled: Bool = true) {
         self.audioEnabled = audioEnabled
-        player = Player(soundDir: (soundDirectory ?? HubStore.defaultSoundDirectory()).path)
+        let dir = soundDirectory ?? HubStore.defaultSoundDirectory()
+        soundFonts = SoundFonts(directory: dir)
+        player = Player(soundDir: dir.path)
         player.setSound(kind: sound)
+        if audioEnabled { downloadSounds() }
         player.setClick(on: click)
         recents = (UserDefaults.standard.stringArray(forKey: "recents") ?? []).map { URL(fileURLWithPath: $0) }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// The app bundle's SoundFonts, or the repo's assets when run from `swift run`.
-    public static func defaultSoundDirectory() -> URL {
-        if let r = Bundle.main.resourceURL?.appendingPathComponent("SoundFonts"), FileManager.default.fileExists(atPath: r.path) {
-            return r
+    /// The SoundFonts behind Realistic and Light (downloaded on first launch, see `SoundFonts`).
+    public let soundFonts: SoundFonts
+
+    /// Fetch the SoundFonts if they are missing; the player picks each one up as it arrives.
+    public func downloadSounds() {
+        soundFonts.download { [weak self] in
+            guard let self else { return }
+            self.player.setSound(kind: self.sound)
         }
+    }
+
+    /// The app keeps its SoundFonts in Application Support; `swift run` uses the repo's assets.
+    public static func defaultSoundDirectory() -> URL {
+        if Bundle.main.bundlePath.hasSuffix(".app") { return SoundFonts.defaultDirectory() }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../assets/soundfonts").standardized
     }

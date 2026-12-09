@@ -15,7 +15,6 @@ struct HomeView: View {
     @State private var totals: PracticeTotals?
     @State private var reminders: [ReminderItem] = []
     @State private var plan: RoutinePlan?
-    @State private var lastBPM: [String: UInt32] = [:]
     @State private var todayLines: [LoggedLine] = []
     @State private var reminderDraft = ""
 
@@ -33,17 +32,20 @@ struct HomeView: View {
                 metricsStrip
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 16) {
-                        leftColumn.frame(minWidth: 430, maxWidth: .infinity)
-                        rightColumn.frame(width: 390)
+                        routineCard.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        continueCard.frame(width: 360).frame(maxHeight: .infinity)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 16) {
-                        leftColumn
-                        rightColumn
+                        routineCard
+                        continueCard
                     }
                 }
-                shelvesStrip
+                sectionTitle("Toolbox")
+                toolsGrid
+                remindersCard
             }
-            .frame(maxWidth: 1320, alignment: .leading)
+            .frame(maxWidth: 1180, alignment: .leading)
             .padding(.horizontal, 24)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
@@ -88,13 +90,6 @@ struct HomeView: View {
         totals = try? s.journal.totals(today: s.today)
         reminders = ((try? s.journal.reminders()) ?? []).filter { !$0.done }
         plan = lib.todayRoutine.flatMap { try? lib.store?.routine(path: $0) }
-        var bpm: [String: UInt32] = [:]
-        for b in plan?.blocks ?? [] {
-            if let h = try? s.journal.history(resource: b.title, limit: 1).first, let m = h.maxBpm {
-                bpm[b.title] = m
-            }
-        }
-        lastBPM = bpm
         todayLines = Self.parseJournalLines((try? s.journal.day(date: s.today)) ?? "")
     }
 
@@ -124,27 +119,6 @@ struct HomeView: View {
                     .foregroundStyle(Tokens.inkMuted.color)
             }
             Spacer(minLength: 12)
-
-            Button { lib.showSearch = true } label: {
-                HStack(spacing: 8) {
-                    HubIcon("magnifyingglass", size: 14)
-                        .foregroundStyle(Tokens.hueToday.color)
-                    Text("Search library")
-                        .font(.hub(TypeScale.small, .medium))
-                        .foregroundStyle(Tokens.inkMuted.color)
-                    Text("⌘K")
-                        .font(.hub(TypeScale.small, .semibold))
-                        .foregroundStyle(Tokens.inkMuted.color)
-                        .padding(.horizontal, 5)
-                        .frame(height: 20)
-                        .background(Tokens.surfaceSubtle.color, in: .rect(cornerRadius: Radius.xs))
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .hubCard(radius: Radius.sm)
-            }
-            .buttonStyle(.plain)
-            .help("Search tabs, methods, videos and notes  ⌘K")
 
             if let v = s.view, s.isActive {
                 HStack(spacing: 8) {
@@ -182,13 +156,7 @@ struct HomeView: View {
     // MARK: - 4-Card Chromatic Summary Strip
 
     private var metricsStrip: some View {
-        let tabsCount = lib.list(.tab).count
-        let booksCount = lib.list(.method).count
-        let videosCount = lib.list(.video).count
-        let routinesCount = lib.list(.routine).count
-        let totalItems = tabsCount + booksCount + videosCount + routinesCount
-
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             metricCard(
                 title: "Practiced today",
                 value: totals.map { minutes($0.today) } ?? "0 min",
@@ -213,13 +181,6 @@ struct HomeView: View {
                 hue: Tokens.hueRoutines
             ) { lib.section = .stats; lib.show(.stats) }
 
-            metricCard(
-                title: "Studio library",
-                value: "\(totalItems) \(totalItems == 1 ? "item" : "items")",
-                detail: "\(tabsCount) tabs · \(booksCount) books · \(s.takes.count) takes",
-                symbol: "books.vertical",
-                hue: Tokens.hueStats
-            ) { lib.show(.shelf) }
         }
     }
 
@@ -257,13 +218,6 @@ struct HomeView: View {
     }
 
     // MARK: - Left Column (Today's Routine inline + Polyrhythm Studio)
-
-    private var leftColumn: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            routineCard
-            PolyrhythmFeature()
-        }
-    }
 
     @ViewBuilder private var routineCard: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -318,74 +272,20 @@ struct HomeView: View {
                     }
                 }
                 .padding(16)
-
-                Hairline()
-
-                ForEach(Array(plan.blocks.enumerated()), id: \.offset) { idx, block in
-                    let active = runningThis && Int(s.view?.index ?? 0) == idx
-                    let done = runningThis && idx < Int(s.view?.index ?? 0)
-                    Button {
-                        if let r = block.resource {
-                            lib.openPath(r, anchor: block.anchor)
-                        } else {
-                            lib.show(.routine(path))
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(active ? Tokens.hueRoutines.color : (done ? Tokens.statusOK.wash().color : Tokens.washRoutines.color))
-                                if active {
-                                    HubIcon("play.fill", size: 11, filled: true).foregroundStyle(Tokens.ctaInk.color)
-                                } else if done {
-                                    HubIcon("checkmark", size: 11).foregroundStyle(Tokens.statusOK.color)
-                                } else {
-                                    Text("\(idx + 1)")
-                                        .font(.hub(TypeScale.small, .semibold))
-                                        .foregroundStyle(Tokens.hueRoutines.color)
-                                }
-                            }
-                            .frame(width: 24, height: 24)
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(block.title)
-                                    .font(.hub(TypeScale.body, active ? .semibold : .medium))
-                                    .foregroundStyle(done ? Tokens.inkMuted.color : Tokens.inkPrimary.color)
-                                    .lineLimit(1)
-                                Text(blockSubtitle(block))
-                                    .font(.hub(TypeScale.small))
-                                    .foregroundStyle(Tokens.inkMuted.color)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 8)
-                            if let prev = lastBPM[block.title] {
-                                Text("last \(prev) bpm")
-                                    .font(.ui(12, .medium))
-                                    .foregroundStyle(Tokens.hueTabs.color)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(Tokens.washTabs.color, in: Capsule())
-                            }
-                            Text(duration(block.minutes))
-                                .font(.hub(TypeScale.small, .semibold))
-                                .foregroundStyle(active ? Tokens.hueRoutines.color : Tokens.inkPrimary.color)
-                                .frame(minWidth: 52, alignment: .trailing)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 9)
-                        .background(active ? Tokens.washRoutines.color : .clear)
-                        .overlay(alignment: .leading) {
-                            if active {
-                                Rectangle().fill(Tokens.hueRoutines.color).frame(width: 3)
-                            }
-                        }
-                        .contentShape(Rectangle())
+                let at = runningThis ? Int(s.view?.index ?? 0) : 0
+                if plan.blocks.indices.contains(at) {
+                    let next = plan.blocks[at]
+                    Hairline()
+                    HStack(spacing: 8) {
+                        Text(runningThis ? "Now" : "First")
+                            .font(.ui(12, .semibold))
+                            .foregroundStyle(Tokens.hueRoutines.color)
+                        Text(next.title).font(.hub(TypeScale.small, .medium)).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(duration(next.minutes)).font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
                     }
-                    .buttonStyle(.plain)
-
-                    if idx < plan.blocks.count - 1 {
-                        Hairline().padding(.leading, 52)
-                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -407,105 +307,91 @@ struct HomeView: View {
         .hubCard(tint: Tokens.hueRoutines)
     }
 
-    private func blockSubtitle(_ b: RoutineStep) -> String {
-        var parts: [String] = []
-        if let r = b.resource {
-            var name = lib.titleOf(r)
-            if let p = LibraryModel.page(b.anchor) { name += " · p. \(p)" } else if let a = b.anchor { name += " · \(a)" }
-            if let c = b.companion { name += " + \(lib.titleOf(c))" }
-            parts.append(name)
-        }
-        if let f = b.barFrom { parts.append(b.barTo.map { $0 != f ? "bars \(f)–\($0)" : "bar \(f)" } ?? "bar \(f)") }
-        if let bpm = b.bpm { parts.append("\(bpm) bpm") }
-        if let n = b.note { parts.append(n) }
-        return parts.isEmpty ? "Timer & metronome block" : parts.joined(separator: " · ")
+
+    private func sectionTitle(_ t: String) -> some View {
+        Text(t)
+            .font(.hub(TypeScale.heading, .semibold))
+            .padding(.top, 4)
     }
 
-    // MARK: - Right Column (Continue + 2×2 Studio Tools + Reminders & Activity)
-
-    private var rightColumn: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            toolsAndContinueCard
-            remindersAndActivityCard
-        }
-    }
-
-    private var toolsAndContinueCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    /// The last thing opened, one click away. Empty state points at the library.
+    private var continueCard: some View {
+        Group {
             if let last = lib.recentExisting.first {
                 let hue = pathHue(last)
                 Button { openPath(last) } label: {
                     HStack(spacing: 12) {
-                        HubBadgeIcon(symbol(last), hue: hue, size: 34)
-                        VStack(alignment: .leading, spacing: 1) {
+                        HubBadgeIcon(symbol(last), hue: hue, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Continue where you left off")
                                 .font(.ui(12, .semibold))
                                 .foregroundStyle(hue.color)
                             Text(lib.titleOf(last))
                                 .font(.hub(TypeScale.body, .semibold))
                                 .foregroundStyle(Tokens.inkPrimary.color)
-                                .lineLimit(1)
+                                .lineLimit(2)
                         }
                         Spacer(minLength: 6)
-                        HubIcon("arrow.right", size: 15)
-                            .foregroundStyle(hue.color)
+                        HubIcon("arrow.right", size: 15).foregroundStyle(hue.color)
                     }
-                    .padding(12)
-                    .background(hue.wash().color, in: .rect(cornerRadius: Radius.md))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(hue.color.opacity(0.24), lineWidth: 1))
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .hubCard(tint: hue)
                     .contentShape(.rect(cornerRadius: Radius.md))
                 }
-                .buttonStyle(.plain)
-            }
-
-            HStack {
-                Text("Studio tools")
-                    .font(.hub(TypeScale.body, .semibold))
-                Spacer()
-                Text("Instant access")
-                    .font(.ui(12))
-                    .foregroundStyle(Tokens.inkMuted.color)
-            }
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                toolTile(title: "Polymeter", detail: "\(s.metronome.bpm) bpm", symbol: "metronome", hue: Tokens.hueTools) {
-                    lib.show(.metronome)
+                .buttonStyle(HomeTileStyle())
+            } else {
+                HStack(spacing: 12) {
+                    HubBadgeIcon("clock.arrow.circlepath", hue: Tokens.hueToday, size: 36)
+                    Text("What you open last shows up here.")
+                        .font(.hub(TypeScale.small))
+                        .foregroundStyle(Tokens.inkMuted.color)
+                    Spacer(minLength: 0)
                 }
-                toolTile(title: "Fretboard", detail: "Note trainer", symbol: "grid", hue: Tokens.hueStats) {
-                    lib.show(.fretboard)
-                }
-                toolTile(title: "Tuner", detail: "A4 \(Int(s.tuner.a4)) Hz", symbol: "tuningfork", hue: Tokens.hueMethods) {
-                    lib.show(.tuner)
-                }
-                toolTile(title: "Recorder", detail: count(s.takes.count, "take"), symbol: "record.circle", hue: Tokens.statusDanger) {
-                    s.requestedTool = "recorder"
-                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .hubCard(tint: Tokens.hueToday)
             }
         }
-        .padding(16)
-        .hubCard(tint: Tokens.hueTools)
+    }
+
+    /// The tools, as cards: one click each.
+    private var toolsGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+            toolTile(title: "Polymeter", detail: "\(s.metronome.bpm) bpm · layered pulses", symbol: "metronome", hue: Tokens.hueTools) {
+                lib.show(.metronome)
+            }
+            toolTile(title: "Tuner", detail: "A4 = \(Int(s.tuner.a4)) Hz", symbol: "tuningfork", hue: Tokens.hueMethods) {
+                lib.show(.tuner)
+            }
+            toolTile(title: "Fretboard trainer", detail: "Find the notes", symbol: "grid", hue: Tokens.hueStats) {
+                lib.show(.fretboard)
+            }
+            toolTile(title: "Recorder", detail: count(s.takes.count, "take"), symbol: "record.circle", hue: Tokens.statusDanger) {
+                s.requestedTool = "recorder"
+            }
+        }
     }
 
     private func toolTile(title: String, detail: String, symbol: String, hue: Token, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                HubBadgeIcon(symbol, hue: hue, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 12) {
+                HubBadgeIcon(symbol, hue: hue, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.hub(TypeScale.body, .semibold)).lineLimit(1)
                     Text(detail).font(.ui(12, .medium)).foregroundStyle(Tokens.inkMuted.color).lineLimit(1)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(10)
-            .background(Tokens.surfaceCanvas.color.opacity(0.65), in: .rect(cornerRadius: Radius.md))
-            .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(Tokens.borderHairline.color, lineWidth: 1))
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hubCard(tint: hue)
             .contentShape(.rect(cornerRadius: Radius.md))
         }
         .buttonStyle(HomeTileStyle())
         .accessibilityLabel("\(title), \(detail)")
     }
 
-    private var remindersAndActivityCard: some View {
+    private var remindersCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Pending reminders + quick add
             HStack(spacing: 8) {
@@ -566,55 +452,6 @@ struct HomeView: View {
                 }
             }
 
-            Hairline()
-
-            // Recent activity & recent files
-            HStack(spacing: 8) {
-                HubBadgeIcon("timer", hue: Tokens.hueTabs, size: 26)
-                Text("Recent activity").font(.hub(TypeScale.body, .semibold))
-                Spacer()
-            }
-
-            let recentFiles = Array(lib.recentExisting.dropFirst().prefix(3))
-            if todayLines.isEmpty && recentFiles.isEmpty {
-                Text("Your practiced blocks and opened scores appear here.")
-                    .font(.hub(TypeScale.small))
-                    .foregroundStyle(Tokens.inkMuted.color)
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(todayLines.prefix(3)) { entry in
-                        HStack(spacing: 8) {
-                            Text(entry.time)
-                                .font(.ui(12, .semibold))
-                                .foregroundStyle(Tokens.hueMethods.color)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Tokens.washMethods.color, in: .rect(cornerRadius: 4))
-                            Text(entry.detail)
-                                .font(.hub(TypeScale.small))
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    ForEach(recentFiles, id: \.self) { p in
-                        let hue = pathHue(p)
-                        Button { openPath(p) } label: {
-                            HStack(spacing: 8) {
-                                HubIcon(symbol(p), size: 14, filled: true).foregroundStyle(hue.color)
-                                Text(lib.titleOf(p)).font(.hub(TypeScale.small, .medium)).lineLimit(1)
-                                Spacer()
-                                Text(p.hasPrefix("/") ? "Calibre" : (p as NSString).deletingLastPathComponent)
-                                    .font(.ui(12))
-                                    .foregroundStyle(Tokens.inkMuted.color)
-                                    .lineLimit(1)
-                            }
-                            .frame(height: 24)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
         }
         .padding(16)
         .hubCard(tint: Tokens.hueToday)
@@ -625,48 +462,6 @@ struct HomeView: View {
         guard !t.isEmpty else { return }
         s.write { _ = try $0.addReminder(text: t, resource: nil, date: s.today) }
         reminderDraft = ""
-    }
-
-    // MARK: - Bottom Full-Width 6-Shelf Chromatic Strip
-
-    private struct ShelfItem: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let hue: Token
-        let detail: String
-        let action: () -> Void
-    }
-
-    private var shelvesStrip: some View {
-        let items: [ShelfItem] = [
-            ShelfItem(id: "tabs", title: "Tabs", symbol: "guitars", hue: Tokens.hueTabs, detail: count(lib.list(.tab).count, "score")) { lib.show(.browse(.tabs)) },
-            ShelfItem(id: "methods", title: "Methods", symbol: "books.vertical", hue: Tokens.hueMethods, detail: count(lib.list(.method).count, "book")) { lib.show(.shelf) },
-            ShelfItem(id: "videos", title: "Videos", symbol: "play.rectangle", hue: Tokens.hueVideos, detail: count(lib.list(.video).count, "video")) { lib.show(.browse(.videos)) },
-            ShelfItem(id: "routines", title: "Routines", symbol: "list.number", hue: Tokens.hueRoutines, detail: count(lib.list(.routine).count, "plan")) { lib.show(.browse(.routines)) },
-            ShelfItem(id: "map", title: "Technique map", symbol: "tree-structure", hue: Tokens.hueTools, detail: "By skill") { lib.openTechniqueMap() },
-            ShelfItem(id: "stats", title: "Statistics", symbol: "chart.bar.xaxis", hue: Tokens.hueStats, detail: "Trends") { lib.section = .stats; lib.show(.stats) },
-        ]
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
-            ForEach(items) { d in
-                Button(action: d.action) {
-                    HStack(spacing: 10) {
-                        HubBadgeIcon(d.symbol, hue: d.hue, size: 32)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(d.title).font(.hub(TypeScale.small, .semibold)).lineLimit(1)
-                            Text(d.detail).font(.ui(12)).foregroundStyle(Tokens.inkMuted.color).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 54)
-                    .hubCard(radius: Radius.md, tint: d.hue)
-                    .contentShape(.rect(cornerRadius: Radius.md))
-                }
-                .buttonStyle(HomeTileStyle())
-                .accessibilityLabel("\(d.title), \(d.detail)")
-            }
-        }
     }
 
     private func count(_ n: Int, _ noun: String) -> String { n == 1 ? "1 \(noun)" : "\(n) \(noun)s" }

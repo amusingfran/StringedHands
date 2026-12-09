@@ -16,12 +16,14 @@ App nativa de macOS para practicar guitarra sin salir de una sola ventana:
 
 ## Construir e instalar
 ```bash
-./scripts/fetch-assets.sh   # SoundFonts y fuentes (no van en el repositorio)
+./scripts/fetch-assets.sh   # fuentes y SoundFonts para desarrollo (no van en el repositorio)
 ./scripts/build-ffi.sh      # librería Rust y bindings de Swift
 ./scripts/test.sh           # todas las pruebas
 ./scripts/install.sh        # construye y copia StringHub.app a /Applications
 ```
 Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
+
+La app pesa unos 21 MB. Los sonidos de guitarra «Realistic» y «Light» (38 MB) no van dentro: se descargan solos la primera vez que la abres, se verifican con SHA-256 y quedan en `~/Library/Application Support/StringHub/SoundFonts`. Mientras tanto suena el sonido sintético. El estado y un botón para reintentar están en Settings › Audio.
 
 ## Cómo cargar tus archivos
 La app no trae música ni libros: cada quien usa los suyos. La primera vez que la abres, Home muestra una tarjeta para traerlos.
@@ -64,8 +66,8 @@ La app guarda todo en archivos normales dentro de una carpeta que eliges (por de
 |---|---|---|
 | Iconos [Phosphor](https://github.com/phosphor-icons/core) | MIT | `assets/icons/Phosphor-LICENSE.txt` |
 | Space Grotesk, Geist y Bravura (SMuFL) | SIL OFL 1.1 | se descargan con `fetch-assets.sh` |
-| GeneralUser GS 2.0.3 | licencia libre del autor | se descarga con `fetch-assets.sh` |
-| TimGM6mb | GPL-2 | se descarga con `fetch-assets.sh` |
+| GeneralUser GS 2.0.3 | licencia libre del autor | la app lo descarga al primer arranque |
+| TimGM6mb | GPL-2 | la app lo descarga al primer arranque |
 
 ## Licencia
 El código de String Hub se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan sus propias licencias (tabla de arriba).

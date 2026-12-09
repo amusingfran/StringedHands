@@ -23,10 +23,11 @@ for f in AppIcon.icns icon-graphite.png icon-bone.png "Guia de String Hub.pdf"; 
     cp "app/Resources/$f" "$APP/Contents/Resources/$f"
   fi
 done
-# SoundFonts (fetched by scripts/fetch-assets.sh) and, if present, the Bravura music font.
-mkdir -p "$APP/Contents/Resources/SoundFonts" "$APP/Contents/Resources/Fonts"
-for f in assets/soundfonts/*.sf2 assets/soundfonts/*LICENSE*; do
-  [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/SoundFonts/"
+# The SoundFonts are not bundled: the app downloads them on first launch into
+# ~/Library/Application Support/StringHub/SoundFonts (see SoundFonts.swift). Their licences ship.
+mkdir -p "$APP/Contents/Resources/Licenses" "$APP/Contents/Resources/Fonts"
+for f in assets/soundfonts/*LICENSE*; do
+  [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/Licenses/"
 done
 for f in assets/fonts/*.otf assets/fonts/*.ttf assets/fonts/*OFL*; do
   [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/Fonts/"

@@ -72,6 +72,18 @@ private struct AudioSettings: View {
                     Label("Bluetooth output: the click arrives late. Use wired headphones or the interface for timing work.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Tokens.statusWarn.color)
                 }
+                LabeledContent("Guitar sounds") {
+                    switch s.hub.soundFonts.state {
+                    case .ready: Text("Realistic and Light installed")
+                    case .missing: Button("Download (\(SoundFonts.totalMegabytes) MB)") { s.hub.downloadSounds() }
+                    case .downloading(let f): Text("Downloading… \(Int(f * 100)) %").monospacedDigit()
+                    case .failed(let why):
+                        HStack {
+                            Text("Download failed: \(why)").foregroundStyle(Tokens.statusWarn.color).lineLimit(1)
+                            Button("Retry") { s.hub.downloadSounds() }
+                        }
+                    }
+                }
                 HStack {
                     Spacer()
                     Button("Test sound", systemImage: "speaker.wave.2") { playTestTone() }
