@@ -119,6 +119,31 @@ impl Ctl {
 
     fn error(&self, e: String) { *self.host.error.lock().unwrap() = Some(e); }
 
+    /// The engine clears `finished` only when its callback handles Play; clear it now so the UI never
+    /// reads a stale "finished" right after asking to play again.
+    fn clear_finished(&self) {
+        if let Some(e) = &self.engine {
+            e.shared.finished.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Logs (stderr) how the audio callback behaved since the last report: a late callback means
+    /// the device probably played silence (a dropout, heard as a crackle).
+    fn report_timing(&self) {
+        if let Some(e) = &self.engine {
+            let s = &e.shared;
+            use std::sync::atomic::Ordering::Relaxed;
+            eprintln!(
+                "audio timing: {} callbacks, {} late, longest render {:.2} ms, largest buffer {} frames at {} Hz",
+                s.callbacks.swap(0, Relaxed),
+                s.late_callbacks.swap(0, Relaxed),
+                s.max_render_ns.swap(0, Relaxed) as f64 / 1e6,
+                s.max_frames.swap(0, Relaxed),
+                e.sample_rate()
+            );
+        }
+    }
+
     fn instrument(&self) -> Instrument {
         let sr = self.sr();
         let file = match self.sound {
@@ -243,13 +268,16 @@ impl Ctl {
             Msg::Play => {
                 self.playing = true;
                 self.ensure_running();
+                self.clear_finished();
                 self.send(Command::Play);
             }
             Msg::Pause => {
                 self.playing = false;
                 self.send(Command::Pause);
+                self.report_timing();
             }
             Msg::Seek(s) => {
+                self.clear_finished();
                 let sr = self.sr();
                 self.send(Command::Seek((s.max(0.0) * sr as f64) as u64));
             }

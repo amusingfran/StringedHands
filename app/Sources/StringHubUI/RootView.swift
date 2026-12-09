@@ -482,40 +482,110 @@ struct TransportBar: View {
     }
 }
 
-/// A / B marks and the loop switch. Active loop: warn border, heavier stroke and fill.
+/// Repeat and Section. Repeat plays the piece (or the section, when one is set) over and over;
+/// Section picks the bars to practise. Active state: warm tint, heavier border.
 struct LoopControl: View {
     @Environment(HubStore.self) private var store
+    @State private var editing = false
 
     var body: some View {
-        HStack(spacing: 3) {
-            mark("A", set: store.loopStart != nil, help: "Loop start at this bar  [") { store.markLoopStart() }
-            mark("B", set: store.loopEnd != nil, help: "Loop end at this bar  ]") { store.markLoopEnd() }
-            Button { store.toggleLoop() } label: {
-                HubIcon("repeat", size: 14)
-                    .foregroundStyle(store.loopOn ? Tokens.statusWarn.color : Tokens.inkPrimary.color)
-                    .frame(width: 30, height: 24)
-                    .background(store.loopOn ? Tokens.statusWarn.color.opacity(0.18) : .clear, in: .rect(cornerRadius: Radius.xs))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.xs).strokeBorder(store.loopOn ? Tokens.statusWarn.color : Tokens.borderStrong.color, lineWidth: store.loopOn ? 1.5 : 1))
-            }
-            .buttonStyle(.plain)
-            .disabled(store.loopStart == nil || store.loopEnd == nil)
-            .help("Loop on/off  ⌥L")
-            .accessibilityLabel("Loop")
+        HStack(spacing: 4) {
+            pill(
+                icon: "repeat",
+                text: "Repeat",
+                on: store.loopOn,
+                help: store.loopStart == nil
+                    ? "Repeat the whole piece  ⌥L"
+                    : "Repeat the section  ⌥L"
+            ) { store.toggleLoop() }
+            .accessibilityLabel("Repeat")
             .accessibilityValue(store.loopOn ? "on" : "off")
+
+            pill(
+                icon: "text.line.first.and.arrowtriangle.forward",
+                text: sectionLabel,
+                on: store.loopStart != nil,
+                help: "Practise only some bars: pick where the section starts and ends"
+            ) { editing.toggle() }
+            .popover(isPresented: $editing, arrowEdge: .top) { SectionEditor(done: { editing = false }) }
+            .accessibilityLabel("Section, \(sectionLabel)")
         }
     }
 
-    func mark(_ l: String, set: Bool, help: String, action: @escaping () -> Void) -> some View {
+    private var sectionLabel: String {
+        guard let (a, b) = store.sectionBars else { return "Section" }
+        return a == b ? "Bar \(a)" : "Bars \(a)–\(b)"
+    }
+
+    private func pill(icon: String, text: String, on: Bool, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(l)
-                .font(.hub(TypeScale.small, set ? .semibold : .regular))
-                .foregroundStyle(set ? Tokens.statusWarn.color : Tokens.inkPrimary.color)
-                .frame(width: 26, height: 24)
-                .background(set ? Tokens.statusWarn.color.opacity(0.12) : .clear, in: .rect(cornerRadius: Radius.xs))
-                .overlay(RoundedRectangle(cornerRadius: Radius.xs).strokeBorder(set ? Tokens.statusWarn.color.opacity(0.6) : Tokens.borderStrong.color, lineWidth: 1))
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                Text(text).font(.ui(12, on ? .semibold : .medium))
+            }
+            .foregroundStyle(on ? Tokens.statusWarn.color : Tokens.inkPrimary.color)
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(on ? Tokens.statusWarn.color.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: Radius.xs).strokeBorder(on ? Tokens.statusWarn.color : Tokens.borderStrong.color, lineWidth: on ? 1.5 : 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
+    }
+}
+
+/// Pick the bars to practise. Applying turns Repeat on and jumps to the first bar.
+struct SectionEditor: View {
+    @Environment(HubStore.self) private var store
+    let done: () -> Void
+    @State private var from: Int = 1
+    @State private var to: Int = 1
+
+    var body: some View {
+        let n = Int(store.info?.barCount ?? 1)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Practise a section")
+                .font(.hub(TypeScale.body, .semibold))
+            Text("Choose the bars to play. With Repeat on they play over and over; the tab shades the section.")
+                .font(.hub(TypeScale.small))
+                .foregroundStyle(Tokens.inkMuted.color)
+                .fixedSize(horizontal: false, vertical: true)
+            Stepper(value: $from, in: 1...max(1, n)) {
+                Text("From bar \(from)").font(.hub(TypeScale.small, .medium)).monospacedDigit()
+            }
+            .onChange(of: from) { _, v in if to < v { to = v } }
+            Stepper(value: $to, in: 1...max(1, n)) {
+                Text("To bar \(to)").font(.hub(TypeScale.small, .medium)).monospacedDigit()
+            }
+            .onChange(of: to) { _, v in if from > v { from = v } }
+            HStack(spacing: 8) {
+                Button("Current bar") {
+                    from = Int(store.currentBar); to = Int(store.currentBar)
+                }
+                Spacer()
+                if store.loopStart != nil {
+                    Button("Clear") { store.clearLoop(); done() }
+                }
+                Button("Practise") {
+                    store.setLoop(bars: UInt32(from), to: UInt32(to))
+                    if !store.loopOn { store.toggleLoop() }
+                    done()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            Text("Shortcuts: [ marks the start, ] the end, at the bar being played.")
+                .font(.hub(TypeScale.small))
+                .foregroundStyle(Tokens.inkMuted.color)
+        }
+        .padding(16)
+        .frame(width: 300)
+        .foregroundStyle(Tokens.inkPrimary.color)
+        .presentationBackground(Tokens.surfacePanel.color)
+        .onAppear {
+            if let (a, b) = store.sectionBars { from = Int(a); to = Int(b) }
+            else { from = Int(store.currentBar); to = min(n, Int(store.currentBar) + 3) }
+        }
     }
 }
 

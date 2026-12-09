@@ -16,9 +16,9 @@ public enum HubAction: String, CaseIterable, Identifiable, Codable, Sendable {
         case .goToStart: "Go to start"
         case .slower: "Slower"
         case .faster: "Faster"
-        case .loopStart: "Loop start"
-        case .loopEnd: "Loop end"
-        case .loopToggle: "Loop on / off"
+        case .loopStart: "Section start"
+        case .loopEnd: "Section end"
+        case .loopToggle: "Repeat on / off"
         case .metronome: "Metronome"
         case .tap: "Tap tempo"
         case .record: "Record / stop"
@@ -256,7 +256,7 @@ extension SessionStore {
         case .faster: if ready { hub.setSpeed(hub.speed + 0.05) }
         case .loopStart: if ready { hub.markLoopStart() }
         case .loopEnd: if ready { hub.markLoopEnd() }
-        case .loopToggle: if hub.loopStart != nil && hub.loopEnd != nil { hub.toggleLoop() }
+        case .loopToggle: if ready { hub.toggleLoop() }
         case .metronome: toggleMetronome()
         case .tap: metronome.tap()
         case .record: toggleRecording()

@@ -236,11 +236,12 @@ final class TabDocumentView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let top = CGFloat(c.top), h = CGFloat(c.bottom - c.top)
-        band.frame = CGRect(x: CGFloat(c.bandX), y: top, width: CGFloat(c.bandW), height: h)
-        bandTab.frame = CGRect(x: CGFloat(c.bandX), y: top - 2, width: CGFloat(c.bandW), height: 2)
+        // Just the playhead: a slightly heavier line, no tinted box over the beat.
         let lx = reduceMotion ? CGFloat(c.bandX) : CGFloat(c.x)
-        line.frame = CGRect(x: lx - 1, y: top, width: 2, height: h)
-        [band, bandTab, line].forEach { $0.isHidden = false }
+        line.frame = CGRect(x: lx - 1.5, y: top - 2, width: 3, height: h + 4)
+        line.cornerRadius = 1.5
+        [band, bandTab].forEach { $0.isHidden = true }
+        line.isHidden = false
         CATransaction.commit()
         setAccessibilityValue(store?.barLabel)
     }

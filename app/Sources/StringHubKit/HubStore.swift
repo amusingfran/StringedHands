@@ -35,9 +35,11 @@ public final class HubStore {
     }
     public private(set) var loopStart: Double?
     public private(set) var loopEnd: Double?
-    public private(set) var loopOn = false
+    /// Repeat: the section when one is marked, otherwise the whole piece. Remembered across launches.
+    public private(set) var loopOn = UserDefaults.standard.bool(forKey: "repeatPlayback")
     /// 1-based score bar under the cursor; changes at most once per bar (cheap for SwiftUI).
     public private(set) var currentBar: UInt32 = 1
+    private var playStartedAt: CFTimeInterval = 0
     public private(set) var recents: [URL] = []
     /// Bumped on every seek so the canvas repositions the cursor even within the same bar.
     public private(set) var seekToken = 0
@@ -127,13 +129,12 @@ public final class HubStore {
         speed = 1.0
         loopStart = nil
         loopEnd = nil
-        loopOn = false
         currentBar = 1
         lastPos = -1
         heardNow = 0
-        player.setLoop(start: nil, end: nil)
         player.setMutes(muted: muted)
         if audioEnabled { player.load(doc: doc, at: 0) }
+        pushLoop()  // after the load, which clears the engine's loop
         state = .ready
         recents.removeAll { $0 == url }
         recents.insert(url, at: 0)
@@ -171,6 +172,7 @@ public final class HubStore {
         guard document != nil, audioEnabled else { return }
         player.play()
         isPlaying = true
+        playStartedAt = CACurrentMediaTime()
         lastPos = -1
         onPlay?()
         activity = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Playing a tab")
@@ -210,7 +212,8 @@ public final class HubStore {
             p += min(now - lastPosTime, 0.1)
         }
         heardNow = max(0, p - st.latency)
-        if st.finished && isPlaying {
+        // The engine clears `finished` only when it handles Play: ignore a stale flag right after Play.
+        if st.finished && isPlaying && now - playStartedAt > 0.4 {
             pause()
             seek(0)
         }
@@ -274,7 +277,7 @@ public final class HubStore {
         guard let b = document?.barBoundsAt(seconds: heardNow), b.count == 2 else { return }
         loopStart = b[0]
         if let e = loopEnd, e <= b[0] { loopEnd = b[1] }
-        loopOn = loopEnd != nil
+        if loopEnd == nil { loopEnd = b[1] }
         pushLoop()
     }
 
@@ -287,10 +290,18 @@ public final class HubStore {
         pushLoop()
     }
 
+    /// Repeat on or off. Without a section it repeats the whole piece.
     public func toggleLoop() {
-        guard loopStart != nil, loopEnd != nil else { return }
         loopOn.toggle()
+        UserDefaults.standard.set(loopOn, forKey: "repeatPlayback")
         pushLoop()
+    }
+
+    /// The section as 1-based bars (first, last), when one is marked.
+    public var sectionBars: (UInt32, UInt32)? {
+        guard let a = loopStart, let b = loopEnd, let d = document,
+              let c1 = d.cursorAt(seconds: a + 0.0005), let c2 = d.cursorAt(seconds: max(a, b - 0.0005)) else { return nil }
+        return (c1.bar, c2.bar)
     }
 
     /// Loop score bars `from`…`to` (1-based, inclusive) and jump to the start. False if a bar is never played.
@@ -307,11 +318,10 @@ public final class HubStore {
         return true
     }
 
-    /// Remove the A–B loop marks.
+    /// Remove the section; Repeat stays as it was and then covers the whole piece.
     public func clearLoop() {
         loopStart = nil
         loopEnd = nil
-        loopOn = false
         pushLoop()
     }
 
@@ -322,7 +332,22 @@ public final class HubStore {
     }
 
     private func pushLoop() {
-        if loopOn, let a = loopStart, let b = loopEnd { player.setLoop(start: a, end: b) } else { player.setLoop(start: nil, end: nil) }
+        guard audioEnabled else { return }
+        if loopOn, let a = loopStart, let b = loopEnd {
+            player.setLoop(start: a, end: b)
+        } else if loopOn, let whole = wholePiece() {
+            player.setLoop(start: whole.0, end: whole.1)
+        } else {
+            player.setLoop(start: nil, end: nil)
+        }
+    }
+
+    /// Start of bar 1 and end of the last bar, in seconds at the current speed.
+    private func wholePiece() -> (Double, Double)? {
+        guard let doc = document, let n = info?.barCount, n > 0,
+              let a = doc.barStart(bar: 1), let last = doc.barStart(bar: n) else { return nil }
+        let b = doc.barBoundsAt(seconds: last)
+        return b.count == 2 && b[1] > a ? (a, b[1]) : nil
     }
 
     /// Previews only: show the playing state without sound.

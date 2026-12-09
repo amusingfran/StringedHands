@@ -70,12 +70,23 @@ impl Engine {
         let mshared = metro.shared.clone();
         let lat = shared.clone();
         let err = shared.clone();
+        let diag = shared.clone();
         let stream = device
             .build_output_stream(
                 &config,
                 move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
                     let host = mshared.epoch.elapsed().as_nanos() as u64;
                     renderer.render(data, channels, first, host);
+                    let done = mshared.epoch.elapsed().as_nanos() as u64;
+                    let frames = (data.len() / channels.max(1)) as u64;
+                    let prev = diag.last_callback_ns.swap(host, Ordering::Relaxed);
+                    let span = frames * 1_000_000_000 / sample_rate.max(1) as u64;
+                    diag.callbacks.fetch_add(1, Ordering::Relaxed);
+                    if diag.playing.load(Ordering::Relaxed) && prev != 0 && host.saturating_sub(prev) > span * 3 / 2 {
+                        diag.late_callbacks.fetch_add(1, Ordering::Relaxed);
+                    }
+                    diag.max_render_ns.fetch_max(done - host, Ordering::Relaxed);
+                    diag.max_frames.fetch_max(frames, Ordering::Relaxed);
                     let ts = info.timestamp();
                     if let Some(d) = ts.playback.duration_since(&ts.callback) {
                         lat.latency_ns.store(d.as_nanos() as u64, Ordering::Relaxed);

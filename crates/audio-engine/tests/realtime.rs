@@ -208,3 +208,30 @@ fn loop_wraps_back_to_its_start() {
     // 0.5 s in (24k frames) the first loop click (sample 96k of the score) sounds; the next pass starts 96k frames later.
     assert!(on.contains(&24_000) && on.contains(&(24_000 + 96_000)), "{on:?}");
 }
+
+/// A seek in the middle of a ringing note must not jump the signal (no click): the declicker
+/// carries the last output smoothly to zero.
+#[test]
+fn seek_mid_note_does_not_click() {
+    let song = quarter_song(4, 60.0, 0);
+    let map = tab_timing::TimeMap::new(&song);
+    let score = Box::new(Score::build(&song, &map, SR, None));
+    let (mut tx, rx) = RingBuffer::new(16);
+    let (gtx, _grx) = RingBuffer::new(4);
+    let mut t = Transport::new(SR, rx, gtx, Arc::new(Shared::default()));
+    tx.push(Command::Load(score)).ok().unwrap();
+    tx.push(Command::Play).ok().unwrap();
+    // 0.3 s into the first (one-second) note, where the string still rings loudly.
+    let mut before = vec![0.0f32; (SR as usize * 3 / 10) * 2];
+    t.render(&mut before);
+    let last = before[before.len() - 2];
+    assert!(last.abs() > 1e-3 || before.iter().any(|x| x.abs() > 0.01), "note should be sounding");
+    // Jump far past the end of the song: only silence follows the cut.
+    tx.push(Command::Seek(SR as u64 * 60)).ok().unwrap();
+    let mut after = vec![0.0f32; 256 * 2];
+    t.render(&mut after);
+    let first = after[0];
+    assert!((first - last).abs() <= last.abs() * 0.01 + 1e-6, "jump at the cut: {last} -> {first}");
+    let tail = after[after.len() - 2].abs();
+    assert!(tail < last.abs().max(1e-6), "the carried signal must decay");
+}

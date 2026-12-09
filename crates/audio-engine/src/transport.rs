@@ -47,6 +47,14 @@ pub struct Shared {
     pub sample_rate: AtomicU32,
     /// Set when playback reached the end of the score.
     pub finished: AtomicBool,
+    /// Diagnostics, reset by the control thread: callbacks seen, callbacks that arrived later than
+    /// 1.5× their own buffer length after the previous one (a likely dropout), the longest render
+    /// time and the longest buffer, in nanoseconds and frames.
+    pub callbacks: AtomicU64,
+    pub late_callbacks: AtomicU64,
+    pub max_render_ns: AtomicU64,
+    pub max_frames: AtomicU64,
+    pub last_callback_ns: AtomicU64,
 }
 
 const CLICK_VOICES: usize = 8;
@@ -68,6 +76,11 @@ pub struct Transport {
     click_gain: f32,
     muted: [bool; MAX_TRACKS],
     looping: Option<(u64, u64)>,
+    /// Declicker: the last frame sent out, and an offset that carries it smoothly to zero after a
+    /// cut (seek, loop wrap, pause, load), so a jump in the signal never reaches the speaker as a click.
+    last: [f32; 2],
+    declick: [f32; 2],
+    declick_decay: f32,
     commands: Consumer<Command>,
     garbage: Producer<Garbage>,
     shared: Arc<Shared>,
@@ -90,6 +103,10 @@ impl Transport {
             click_gain: 0.0,
             muted: [false; MAX_TRACKS],
             looping: None,
+            last: [0.0; 2],
+            declick: [0.0; 2],
+            // About 4 ms to fall by e^-1.
+            declick_decay: (-1.0 / (0.004 * sample_rate as f32)).exp(),
             commands,
             garbage,
             shared,
@@ -103,7 +120,13 @@ impl Transport {
         }
     }
 
+    /// Everything sounding stops at once: hand the last output to the declicker.
+    fn cut(&mut self) {
+        self.declick = self.last;
+    }
+
     fn seek(&mut self, sample: u64) {
+        self.cut();
         self.pos = sample;
         if let Some(s) = &self.score {
             self.note_i = s.first_note_at(sample);
@@ -142,6 +165,7 @@ impl Transport {
                 }
                 Command::Pause => {
                     self.playing = false;
+                    self.cut();
                     self.instrument.all_off();
                 }
                 Command::Seek(s) => self.seek(s),
@@ -216,6 +240,25 @@ impl Transport {
         self.pos = end;
     }
 
+    /// Add the declicker's decaying offset to `out` and remember its last frame.
+    fn finish_span(&mut self, out: &mut [f32]) {
+        if self.declick[0] != 0.0 || self.declick[1] != 0.0 {
+            let k = self.declick_decay;
+            for f in out.chunks_exact_mut(2) {
+                f[0] += self.declick[0];
+                f[1] += self.declick[1];
+                self.declick[0] *= k;
+                self.declick[1] *= k;
+            }
+            if self.declick[0].abs() < 1e-6 && self.declick[1].abs() < 1e-6 {
+                self.declick = [0.0; 2];
+            }
+        }
+        if out.len() >= 2 {
+            self.last = [out[out.len() - 2], out[out.len() - 1]];
+        }
+    }
+
     /// Render `out.len() / 2` stereo frames (interleaved), overwriting `out`.
     pub fn render(&mut self, out: &mut [f32]) {
         self.drain();
@@ -227,6 +270,7 @@ impl Transport {
             if !self.playing {
                 // Let releases and clicks finish after a pause.
                 self.mix(&mut out[done * 2..(done + n) * 2]);
+                self.finish_span(&mut out[done * 2..(done + n) * 2]);
                 done += n;
                 continue;
             }
@@ -238,6 +282,7 @@ impl Transport {
                 n = n.min((b - self.pos) as usize);
             }
             self.play_span(&mut out[done * 2..(done + n) * 2]);
+            self.finish_span(&mut out[done * 2..(done + n) * 2]);
             done += n;
             if let Some((a, b)) = self.looping {
                 if self.pos >= b {

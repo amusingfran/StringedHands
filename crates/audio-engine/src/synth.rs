@@ -50,12 +50,17 @@ impl Synth {
 
     pub fn note_on(&mut self, pitch: u8, velocity: f32, len: u64, damp: f32, track: u8) {
         self.clock += 1;
-        // A new note on the same string-pitch of the same track replaces the old one (like a guitar).
+        // A new note on the same pitch of the same track ends the old one (like a guitar string), but
+        // with its short release in a voice of its own: restarting the voice in place would jump the
+        // signal and click. Only with every voice busy is the oldest taken over.
+        for v in self.voices.iter_mut().filter(|v| v.active && v.track == track && v.pitch == pitch) {
+            v.remaining = 0;
+            v.release = true;
+        }
         let slot = self
             .voices
             .iter()
-            .position(|v| v.active && v.track == track && v.pitch == pitch)
-            .or_else(|| self.voices.iter().position(|v| !v.active))
+            .position(|v| !v.active)
             .unwrap_or_else(|| self.voices.iter().enumerate().min_by_key(|(_, v)| v.age).map(|(i, _)| i).unwrap());
         let f = hz(pitch).max(MIN_HZ);
         // The two-point average adds half a sample of delay.

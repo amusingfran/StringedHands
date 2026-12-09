@@ -143,9 +143,9 @@ struct HubCommands: Commands {
             item("Slower", .slower, disabled: !ready)
             item("Faster", .faster, disabled: !ready)
             Divider()
-            item("Set Loop Start", .loopStart, disabled: !ready)
-            item("Set Loop End", .loopEnd, disabled: !ready)
-            item(store.loopOn ? "Turn Loop Off" : "Turn Loop On", .loopToggle, disabled: store.loopStart == nil || store.loopEnd == nil)
+            item("Set Section Start", .loopStart, disabled: !ready)
+            item("Set Section End", .loopEnd, disabled: !ready)
+            item(store.loopOn ? "Turn Repeat Off" : "Turn Repeat On", .loopToggle, disabled: store.document == nil)
         }
         CommandMenu("Practice") {
             Button(session.isActive ? "End Session" : "Start Free Session") {
