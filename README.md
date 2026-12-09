@@ -1,0 +1,64 @@
+# String Hub
+
+App nativa de macOS para practicar guitarra sin salir de una sola ventana:
+- tablaturas Guitar Pro sincronizadas con audio o YouTube;
+- metrónomo polirrítmico (Polymeter) y afinador;
+- biblioteca de métodos en PDF y EPUB, y de videos;
+- rutinas guiadas por bloques y diario de práctica en Markdown;
+- estadísticas y entrenador de diapasón.
+
+![Home](docs/screenshots/home.png)
+
+## Requisitos
+- macOS 26 o posterior, en Apple Silicon.
+- Xcode 27 o las Command Line Tools con Swift 6.
+- Rust estable instalado con [rustup](https://rustup.rs).
+
+## Construir e instalar
+```bash
+./scripts/fetch-assets.sh   # SoundFonts y fuentes (no van en el repositorio)
+./scripts/build-ffi.sh      # librería Rust y bindings de Swift
+./scripts/test.sh           # todas las pruebas
+./scripts/install.sh        # construye y copia StringHub.app a /Applications
+```
+Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
+
+## Cómo cargar tus archivos
+La app no trae música ni libros: cada quien usa los suyos. La primera vez que la abres, Home muestra una tarjeta para traerlos.
+
+![Bienvenida](docs/screenshots/welcome.png)
+
+- **Add files** (o el **+** junto a LIBRARY en la barra lateral): eliges tabs, métodos o carpetas enteras. La app los **copia** a tu carpeta de datos y no toca los originales.
+- **Arrastrar y soltar:** arrastra archivos o carpetas a la ventana.
+- **Formatos:** Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) y ejercicios LilyPond (`.ly`) van a `Tabs/`; los PDF y EPUB van a `Methods/`.
+- **Videos:** son enlaces de YouTube; se añaden desde la sección Videos.
+- **Calibre:** si tienes una biblioteca de Calibre, enlázala en Settings › Library. La app solo la lee y puede filtrar los libros por etiqueta.
+- **A mano:** también puedes copiar archivos con el Finder dentro de la carpeta de datos («Show folder in Finder»). La app los detecta al actualizar.
+
+¿Quieres cambiar de carpeta? Settings › Library.
+
+## Capturas
+| | |
+|---|---|
+| ![Tab](docs/screenshots/tab-player.png) | ![Statistics](docs/screenshots/statistics.png) |
+| ![Tuner](docs/screenshots/tuner-dark.png) | ![Polymeter](docs/screenshots/polymeter-dark.png) |
+
+## Estructura
+| Carpeta | Contenido |
+|---|---|
+| `crates/` | Núcleo en Rust: formato Guitar Pro, notación, audio, diario, biblioteca y puente FFI (UniFFI). |
+| `app/` | Interfaz en SwiftUI/AppKit y los paquetes Swift (AudioCore, ReaderCore, MetronomeKit, PolymeterUI). |
+| `vendor/` | Código copiado de proyectos propios anteriores; el origen de cada pieza está en `vendor/ORIGIN.md`. |
+| `assets/` | Iconos Phosphor y licencias. Las fuentes y los SoundFonts se descargan con `fetch-assets.sh`. |
+| `docs/` | Diseño (`docs/design/DESIGN-v3.md`), instrucciones de compilación y capturas. |
+
+## Datos del usuario
+La app guarda todo en archivos normales dentro de una carpeta que eliges (por defecto `~/Guitar/`): tabs, métodos, rutinas, diario y notas. El índice de búsqueda se puede reconstruir y vive en `~/Library/Application Support/StringHub/`. El material comprado (tabs, libros, audio) **no** forma parte del repositorio.
+
+## Licencias de terceros
+| Recurso | Licencia | Dónde |
+|---|---|---|
+| Iconos [Phosphor](https://github.com/phosphor-icons/core) | MIT | `assets/icons/Phosphor-LICENSE.txt` |
+| Space Grotesk, Geist y Bravura (SMuFL) | SIL OFL 1.1 | se descargan con `fetch-assets.sh` |
+| GeneralUser GS 2.0.3 | licencia libre del autor | se descarga con `fetch-assets.sh` |
+| TimGM6mb | GPL-2 | se descarga con `fetch-assets.sh` |

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["vendor/metronome-core", "vendor/metronome-engine", "crates/gp-format", "crates/tab-timing", "crates/audio-engine", "crates/tabctl", "crates/score-layout", "crates/stringhub-ffi", "crates/session", "crates/journal", "crates/library"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+opt-level = 3

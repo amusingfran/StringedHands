@@ -1,0 +1,27 @@
+[package]
+name = "stringhub-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UniFFI bridge: Swift gets records, primitives and positions; never the music model."
+
+[lib]
+crate-type = ["staticlib", "cdylib", "lib"]
+name = "stringhub_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+gp-format = { path = "../gp-format" }
+tab-timing = { path = "../tab-timing" }
+score-layout = { path = "../score-layout" }
+audio-engine = { path = "../audio-engine" }
+session = { path = "../session" }
+journal = { path = "../journal" }
+library = { path = "../library" }
+metronome-core = { path = "../../vendor/metronome-core" }
+metronome-engine = { path = "../../vendor/metronome-engine" }
+uniffi = { version = "0.29", features = ["cli"] }
+thiserror = "2"

@@ -1,0 +1,42 @@
+//! Dump a track's layout to SVG for quick visual checks:
+//!   cargo run -p score-layout --example svg -- <file> <track 1-based> <tab|rhythm> <width> <out.svg> [bars-limit]
+use score_layout::*;
+
+fn esc(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let song = gp_format::open(std::path::Path::new(&a[1])).unwrap();
+    let track: usize = a[2].parse::<usize>().unwrap() - 1;
+    let view = if a[3] == "tab" { View::Tab } else { View::TabRhythm };
+    let width: f32 = a[4].parse().unwrap();
+    let t0 = std::time::Instant::now();
+    let l = layout(&song, track, &Options { view, mode: Mode::Page, width, zoom: 1.0 });
+    eprintln!("layout {} systems in {:.1} ms", l.systems.len(), t0.elapsed().as_secs_f64() * 1e3);
+    let limit: usize = a.get(6).and_then(|x| x.parse().ok()).unwrap_or(usize::MAX);
+    let systems: Vec<&System> = l.systems.iter().filter(|s| s.first_bar < limit).collect();
+    let h = systems.last().map_or(100.0, |s| s.bottom + 20.0);
+    let col = |r: &Role| match r { Role::Ink => "#11161C", Role::Muted => "#4A5565", Role::Staff => "#647082" };
+    let mut o = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{h}" viewBox="0 0 {} {h}"><rect width="100%" height="100%" fill="#F7F8FA"/>"##, l.width, l.width);
+    for s in systems {
+        for p in &s.prims {
+            match p {
+                Prim::Line { x1, y1, x2, y2, width, role, dashed } => o += &format!(r##"<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{}" stroke-width="{width}"{}/>"##, col(role), if *dashed { r##" stroke-dasharray="3 3""## } else { "" }),
+                Prim::Rect { x, y, w, h, role } => o += &format!(r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{}"/>"##, col(role)),
+                Prim::Circle { x, y, r, role } => o += &format!(r##"<circle cx="{x}" cy="{y}" r="{r}" fill="{}"/>"##, col(role)),
+                Prim::Curve { x1, y1, cx1, cy1, cx2, cy2, x2, y2, width, role } => o += &format!(r##"<path d="M{x1} {y1} C{cx1} {cy1} {cx2} {cy2} {x2} {y2}" fill="none" stroke="{}" stroke-width="{width}"/>"##, col(role)),
+                Prim::Text { x, y, text, size, bold, anchor, role, knockout } => {
+                    let ta = match anchor { Anchor::Center => "middle", Anchor::Left => "start", Anchor::Right => "end" };
+                    if *knockout {
+                        let w = text.chars().count() as f32 * size * 0.62 + 4.0;
+                        o += &format!(r##"<rect x="{}" y="{}" width="{w}" height="{}" fill="#F7F8FA"/>"##, x - w / 2.0, y - size * 0.55, size * 1.1);
+                    }
+                    o += &format!(r##"<text x="{x}" y="{}" font-family="-apple-system, Helvetica" font-size="{size}" font-weight="{}" text-anchor="{ta}" fill="{}">{}</text>"##, y + size * 0.36, if *bold { 600 } else { 400 }, col(role), esc(text));
+                }
+                Prim::Glyph { x, y, fallback, size, role, .. } => o += &format!(r##"<text x="{x}" y="{y}" font-size="{size}" text-anchor="middle" dominant-baseline="central" fill="{}">{}</text>"##, col(role), char::from_u32(*fallback).unwrap_or('?')),
+            }
+        }
+    }
+    o += "</svg>";
+    std::fs::write(&a[5], o).unwrap();
+}

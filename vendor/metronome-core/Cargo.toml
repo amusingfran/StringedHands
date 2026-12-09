@@ -1,0 +1,11 @@
+[package]
+name = "metronome-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sample-accurate, drift-free polyrhythm scheduler. No audio I/O, no allocation on the hot path."
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1"

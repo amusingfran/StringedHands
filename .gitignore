@@ -1,0 +1,29 @@
+/target/
+.build/
+.swiftpm/
+build/
+*.app
+.DS_Store
+# Purchased material: never versioned
+/corpus/
+/docs/notation-refs/*
+# Downloaded with scripts/fetch-assets.sh (large; licenses in assets/)
+/assets/soundfonts/*.sf2
+/assets/fonts/*.otf
+/assets/fonts/*.ttf
+/dist/
+/dist.nosync/
+# Local-only files
+*.nosync/
+.claude/settings.local.json
+/METHOD.md
+# Private development notes (stay on this Mac, never published)
+/PROGRESS.md
+/HANDOFF.md
+/ORCHESTRATION.md
+/IDEAS.md
+/DESIGN.md
+/.claude/
+/docs/briefs/
+/docs/handoff/
+/docs/reference/*.png

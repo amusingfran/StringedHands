@@ -1,0 +1,11 @@
+[package]
+name = "journal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Practice journal as plain Markdown in the user's data folder: daily log, reminders, per-resource notes and history."
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"

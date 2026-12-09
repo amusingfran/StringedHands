@@ -1,0 +1,14 @@
+[package]
+name = "library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gp-format = { path = "../gp-format" }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+quick-xml = "0.37"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

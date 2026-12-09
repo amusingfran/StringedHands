@@ -1,0 +1,8 @@
+[package]
+name = "session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Practice session clock: guided blocks or free practice, pause, skip, repeat, break reminders."
+
+[dependencies]

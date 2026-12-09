@@ -1,0 +1,14 @@
+[package]
+name = "metronome-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Real-time mixer, sound bank and CoreAudio output for metronome-core."
+
+[dependencies]
+metronome-core = { path = "../metronome-core" }
+cpal = "0.16"
+rtrb = "0.3"
+
+[dev-dependencies]
+assert_no_alloc = "1"

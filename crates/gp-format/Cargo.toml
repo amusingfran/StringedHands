@@ -1,0 +1,11 @@
+[package]
+name = "gp-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Guitar Pro files (.gpx, .gp) to String Hub's own Song model."
+
+[dependencies]
+quick-xml = "0.37"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+thiserror = "2"

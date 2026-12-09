@@ -1,0 +1,4 @@
+module stringhub_ffiFFI {
+    header "stringhub_ffiFFI.h"
+    export *
+}

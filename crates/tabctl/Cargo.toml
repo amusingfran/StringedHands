@@ -1,0 +1,11 @@
+[package]
+name = "tabctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Terminal tool to inspect, print and play Guitar Pro files with String Hub's engine."
+
+[dependencies]
+gp-format = { path = "../gp-format" }
+tab-timing = { path = "../tab-timing" }
+audio-engine = { path = "../audio-engine" }

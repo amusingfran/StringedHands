@@ -1,0 +1,9 @@
+[package]
+name = "score-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Common horizontal spacing and staves (tab, rhythm under tab) → DisplayList per system."
+
+[dependencies]
+gp-format = { path = "../gp-format" }

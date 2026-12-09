@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Assemble StringHub.app from the SwiftPM build (no Xcode required) and
+# ad-hoc sign it. For distribution, replace the `-s -` identity with a
+# Developer ID and notarize (needs full Xcode / notarytool).
+set -euo pipefail
+export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+./scripts/build-ffi.sh
+(cd app && swift build -c release --product StringHub)
+
+# `.nosync`: iCloud Drive (Desktop & Documents) leaves the folder alone instead of copying builds.
+APP="$ROOT/dist.nosync/StringHub.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp app/.build/release/StringHub "$APP/Contents/MacOS/StringHub"
+cp app/Resources/Info.plist "$APP/Contents/Info.plist"
+# Icon (built from icon/*.png), the two icon variants shown in the Dock
+# according to the finish, and the PDF guide.
+for f in AppIcon.icns icon-graphite.png icon-bone.png "Guia de String Hub.pdf"; do
+  if [ -f "app/Resources/$f" ]; then
+    cp "app/Resources/$f" "$APP/Contents/Resources/$f"
+  fi
+done
+# SoundFonts (fetched by scripts/fetch-assets.sh) and, if present, the Bravura music font.
+mkdir -p "$APP/Contents/Resources/SoundFonts" "$APP/Contents/Resources/Fonts"
+for f in assets/soundfonts/*.sf2 assets/soundfonts/*LICENSE*; do
+  [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/SoundFonts/"
+done
+for f in assets/fonts/*.otf assets/fonts/*.ttf assets/fonts/*OFL*; do
+  [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/Fonts/"
+done
+# Phosphor icons (MIT): SVG templates tinted by the UI.
+mkdir -p "$APP/Contents/Resources/Icons"
+cp assets/icons/*.svg assets/icons/*LICENSE* "$APP/Contents/Resources/Icons/"
+# Copied files can carry Finder/iCloud extended attributes, which codesign refuses. Inside
+# ~/Documents the file provider can put FinderInfo back on the bundle right after it is cleared,
+# so clear and sign again a few times before giving up.
+signed=0
+for attempt in 1 2 3 4 5; do
+  xattr -cr "$APP"
+  if codesign --force --deep -s - --entitlements app/Resources/StringHub.entitlements "$APP" 2>/dev/null; then
+    signed=1; break
+  fi
+  sleep 1
+done
+if [ "$signed" != 1 ]; then
+  xattr -cr "$APP"
+  codesign --force --deep -s - --entitlements app/Resources/StringHub.entitlements "$APP"
+fi
+echo "Built $APP"
