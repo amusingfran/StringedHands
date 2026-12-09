@@ -176,6 +176,27 @@ MainActor.assumeIsolated {
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.prohibited)
     let size = CGSize(width: 1280, height: 820)
+    if let index = args.firstIndex(of: "--theme") {
+        guard args.indices.contains(index + 1) else { fatalError("--theme needs a finish name or all") }
+        let name = args[index + 1]
+        let themes = name == "all" ? StudioTheme.allCases : StudioTheme.allCases.filter { $0.rawValue == name }
+        guard !themes.isEmpty else { fatalError("Unknown finish: " + name) }
+        seedLibrary(song: song)
+        for theme in themes {
+            var choice = ThemePreferences.shared.choice
+            choice.fixed = theme
+            ThemePreferences.shared.apply(choice, persist: false)
+            let hub = HubStore(audioEnabled: false)
+            hub.openNow(song)
+            render(theme.rawValue + "-home", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.today) })
+            render(theme.rawValue + "-player", dark: theme.isDark, size: size, out: out, store: hub)
+            render(theme.rawValue + "-polymeter", dark: theme.isDark, size: size, out: out, store: hub, setup: {
+                $0.metronome.load(Polyrhythm(a: 3, b: 2))
+            }, library: { $0.show(.metronome) })
+            render(theme.rawValue + "-statistics", dark: theme.isDark, size: size, out: out, store: hub, library: { $0.show(.stats) })
+        }
+        return
+    }
     if args.contains("--fretboard") {
         let defaults = UserDefaults.standard
         let priorFolder = defaults.object(forKey: SessionStore.dataFolderKey)

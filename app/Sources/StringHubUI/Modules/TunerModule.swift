@@ -133,7 +133,7 @@ struct TunerModule: View {
                             .foregroundStyle(Tokens.inkMuted.color)
                     }
                     .padding(.horizontal, 12).frame(height: 38)
-                    .foregroundStyle(toneOn ? Color.white : Tokens.accentSignal.color)
+                    .foregroundStyle(toneOn ? Tokens.accentOnFill.color : Tokens.accentSignal.color)
                     .background(toneOn ? Tokens.accentSignal.color : Tokens.accentWash.color, in: RoundedRectangle(cornerRadius: Radius.md))
                     .contentShape(Rectangle())
                 }
@@ -191,7 +191,7 @@ struct TunerModule: View {
             VStack(spacing: 6) {
                 ZStack {
                     Circle().fill(on ? Tokens.accentSignal.color : Tokens.accentWash.color)
-                    HubIcon("sparkles", size: 20).foregroundStyle(on ? Color.white : Tokens.accentSignal.color)
+                    HubIcon("sparkles", size: 20).foregroundStyle(on ? Tokens.accentOnFill.color : Tokens.accentSignal.color)
                 }
                 .frame(width: 58, height: 58)
                 Text("Auto").font(.hub(12, .medium))
@@ -278,14 +278,14 @@ struct TunerModule: View {
     }
 }
 
-// MARK: - Colours (local until the v3 tokens land)
+// MARK: - Themed string colors
 
 enum TunerPalette {
     /// One hue per string, low strings warm, high strings cool, so a peg is recognisable at a glance.
-    static let hues: [Color] = [
-        StatsPalette.dyn(0xEC4647, 0xEB6263), StatsPalette.orange, StatsPalette.dyn(0xD08C00, 0xF2A600),
+    static var hues: [Color] { [
+        Tokens.hueRoutines.color, StatsPalette.orange, Tokens.statusWarn.color,
         StatsPalette.green, StatsPalette.aqua, StatsPalette.blue, StatsPalette.violet, StatsPalette.magenta,
-    ]
+    ] }
     static func string(_ i: Int, of n: Int) -> Color { hues[min(hues.count - 1, i * (hues.count - 1) / max(1, n - 1))] }
 }
 
@@ -325,11 +325,11 @@ private struct StringPeg: View {
                     if detected { Circle().strokeBorder(tint, lineWidth: 3) }
                     HStack(alignment: .lastTextBaseline, spacing: 1) {
                         Text(name).font(.display(22, .semibold))
-                        Text("\(octave)").font(.display(12, .medium)).opacity(0.7)
+                        Text("\(octave)").font(.display(12, .medium))
                     }
-                    .foregroundStyle(locked ? Color.white : tint)
+                    .foregroundStyle(locked ? Tokens.accentOnFill.color : tint)
                     if done {
-                        HubIcon("checkmark", size: 11).foregroundStyle(.white)
+                        HubIcon("checkmark", size: 11).foregroundStyle(Tokens.accentOnFill.color)
                             .frame(width: 20, height: 20)
                             .background(Tokens.statusOK.color, in: Circle())
                             .overlay(Circle().strokeBorder(Tokens.surfaceFloating.color, lineWidth: 2))

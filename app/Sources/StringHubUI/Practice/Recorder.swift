@@ -50,7 +50,7 @@ struct RecorderPanel: View {
                     .font(.hub(TypeScale.body, .semibold))
                     .padding(.horizontal, 14)
                     .frame(height: 34)
-                    .foregroundStyle(s.tuner.isRecording ? .white : Tokens.statusDanger.color)
+                    .foregroundStyle(s.tuner.isRecording ? Tokens.accentOnFill.color : Tokens.statusDanger.color)
                     .background(s.tuner.isRecording ? Tokens.statusDanger.color : Tokens.statusDanger.wash().color, in: .rect(cornerRadius: Radius.sm))
                     .overlay(RoundedRectangle(cornerRadius: Radius.sm).strokeBorder(Tokens.statusDanger.color.opacity(0.35), lineWidth: 1))
                     .contentShape(.rect(cornerRadius: Radius.sm))

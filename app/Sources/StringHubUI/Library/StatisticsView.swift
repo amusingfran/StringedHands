@@ -194,30 +194,18 @@ struct StatsModel {
     }
 }
 
-// MARK: - Palette (local until the v3 tokens land; values from a CVD-validated categorical set)
+// MARK: - Themed chart colors
 
 enum StatsPalette {
-    static func dyn(_ light: UInt32, _ dark: UInt32, alpha: Double = 1) -> Color {
-        Color(nsColor: NSColor(name: nil) { app in
-            let hex = app.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
-                           blue: Double(hex & 0xFF) / 255, alpha: alpha)
-        })
+    static var blue: Color { Tokens.hueToday.color }
+    static var orange: Color { Tokens.hueTabs.color }
+    static var aqua: Color { Tokens.hueTools.color }
+    static var violet: Color { Tokens.hueStats.color }
+    static var green: Color { Tokens.hueMethods.color }
+    static var magenta: Color { Tokens.hueVideos.color }
+    static var ramp: [Color] {
+        [Tokens.surfaceSubtle.color, blue.opacity(0.24), blue.opacity(0.48), blue.opacity(0.72), blue]
     }
-    static let blue = dyn(0x257DE0, 0x338CED)
-    static let orange = dyn(0xF47230, 0xE76624)
-    static let aqua = dyn(0x00A383, 0x00A888)
-    static let violet = dyn(0x6A4CE2, 0x9887EF)
-    static let green = dyn(0x008A17, 0x0AAC23)
-    static let magenta = dyn(0xD9407F, 0xE24D8B)
-    /// Sequential blue for the heatmap, empty → most.
-    static let ramp: [Color] = [
-        dyn(0xE6EAF0, 0x1E232C),
-        dyn(0xC4DCF7, 0x173A61),
-        dyn(0x86B8EE, 0x1F5C9E),
-        dyn(0x4A92E3, 0x2E7FD6),
-        dyn(0x1C64B8, 0x6AB0F5),
-    ]
 }
 
 // MARK: - Pieces
@@ -310,6 +298,7 @@ struct Heatmap: View {
     private static let month: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "MMM"; return f }()
 
     var body: some View {
+        let ramp = StatsPalette.ramp
         let maxM = max(1, cells.map(\.minutes).max() ?? 1)
         VStack(alignment: .leading, spacing: 8) {
             let gap: CGFloat = 3
@@ -338,7 +327,7 @@ struct Heatmap: View {
                                     ForEach(0..<7, id: \.self) { d in
                                         let c = cells[w * 7 + d]
                                         RoundedRectangle(cornerRadius: 3)
-                                            .fill(c.future ? Color.clear : StatsPalette.ramp[level(c.minutes, maxM)])
+                                            .fill(c.future ? Color.clear : ramp[level(c.minutes, maxM)])
                                             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(hover?.id == c.id ? Tokens.inkPrimary.color : .clear, lineWidth: 1.5))
                                             .frame(width: side, height: side)
                                             .onHover { hover = $0 ? c : (hover?.id == c.id ? nil : hover) }
@@ -358,7 +347,7 @@ struct Heatmap: View {
                     .font(.hub(12)).foregroundStyle(Tokens.inkMuted.color).monospacedDigit()
                 Spacer()
                 Text("Less").font(.hub(11)).foregroundStyle(Tokens.inkMuted.color)
-                ForEach(0..<5, id: \.self) { i in RoundedRectangle(cornerRadius: 3).fill(StatsPalette.ramp[i]).frame(width: 12, height: 12) }
+                ForEach(0..<5, id: \.self) { i in RoundedRectangle(cornerRadius: 3).fill(ramp[i]).frame(width: 12, height: 12) }
                 Text("More").font(.hub(11)).foregroundStyle(Tokens.inkMuted.color)
             }
         }

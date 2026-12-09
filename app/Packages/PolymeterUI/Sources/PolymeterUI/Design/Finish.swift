@@ -6,34 +6,6 @@ import SwiftUI
 // A *finish* is the whole object in one colourway (body, print and signal
 // colour chosen together), not a palette to mix and match.
 
-public enum FinishID: String, CaseIterable, Identifiable, Sendable {
-    case auto, bone, graphite, midnight, clay, lemon
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .auto: "Match the system"
-        case .bone: "Bone"
-        case .graphite: "Graphite"
-        case .midnight: "Midnight"
-        case .clay: "Clay"
-        case .lemon: "Lemon"
-        }
-    }
-
-    public func resolve(dark: Bool) -> Finish {
-        switch self {
-        case .auto: dark ? .graphite : .bone
-        case .bone: .bone
-        case .graphite: .graphite
-        case .midnight: .midnight
-        case .clay: .clay
-        case .lemon: .lemon
-        }
-    }
-}
-
 public struct Finish: Equatable, Sendable {
     /// Moulded body.
     public var body: Color

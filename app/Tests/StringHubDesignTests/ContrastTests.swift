@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import StringHubDesign
 
@@ -35,35 +36,68 @@ import Testing
         (Tokens.notationLine, Tokens.surfaceCanvas, 3.0),
     ]
 
+    @Test func preferencesRoundTripAndFollowSystem() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var choice = ThemeChoice(defaults: defaults)
+        #expect(choice.theme(dark: false) == .studio)
+        #expect(choice.theme(dark: true) == .black)
+        choice.light = .clay
+        choice.dark = .lagoon
+        choice.save(to: defaults)
+        let automatic = ThemeChoice(defaults: defaults)
+        #expect(automatic.theme(dark: true) == .lagoon && automatic.theme(dark: false) == .clay)
+        choice.fixed = .sky
+        choice.save(to: defaults)
+        #expect(ThemeChoice(defaults: defaults).theme(dark: true) == .sky)
+        defaults.set("midnight", forKey: "studio.light")
+        #expect(ThemeChoice(defaults: defaults).light == .studio)
+    }
+
+    @Test(arguments: StudioTheme.allCases)
+    func selectedIconsAndLabels(theme: StudioTheme) {
+        for (hue, wash) in [(Tokens.hueToday, Tokens.washToday), (Tokens.hueRoutines, Tokens.washRoutines),
+                            (Tokens.hueTabs, Tokens.washTabs), (Tokens.hueMethods, Tokens.washMethods),
+                            (Tokens.hueVideos, Tokens.washVideos), (Tokens.hueStats, Tokens.washStats),
+                            (Tokens.hueTools, Tokens.washTools)] {
+            let bg = theme.value(wash).over(theme.value(Tokens.surfacePanel))
+            #expect(theme.value(hue).contrast(bg) >= 4.5, "Selected badge: \(theme.title), \(hue.name)")
+            let row = theme.value(hue.wash(lightAlpha: 0.16, darkAlpha: 0.24)).over(theme.value(Tokens.surfacePanel))
+            #expect(theme.value(hue).contrast(row) >= 4.5)
+            #expect(theme.value(Tokens.accentOnFill).contrast(theme.value(hue)) >= 4.5)
+        }
+    }
+
     /// Translucent borders, composited over the surface they sit on.
-    @Test(arguments: [false, true])
-    func borderStrongIsVisible(dark: Bool) {
-        let bg = Tokens.surfacePanel.resolved(dark: dark)
-        let c = Tokens.borderStrong.resolved(dark: dark).over(bg).contrast(bg)
-        #expect(c >= 1.6, "border-strong (\(dark ? "dark" : "light")): \(c)")
+    @Test(arguments: StudioTheme.allCases)
+    func borderStrongIsVisible(theme: StudioTheme) {
+        let bg = theme.value(Tokens.surfacePanel)
+        let c = theme.value(Tokens.borderStrong).over(bg).contrast(bg)
+        #expect(c >= 3.0, "border-strong (\(theme.rawValue)): \(c)")
     }
 
     /// Primary text remains legible over every translucent section selection wash.
-    @Test(arguments: [false, true])
-    func inkOverSelectionWashes(dark: Bool) {
-        let bg = Tokens.surfacePanel.resolved(dark: dark)
-        let ink = Tokens.inkPrimary.resolved(dark: dark)
+    @Test(arguments: StudioTheme.allCases)
+    func inkOverSelectionWashes(theme: StudioTheme) {
+        let bg = theme.value(Tokens.surfacePanel)
+        let ink = theme.value(Tokens.inkPrimary)
         let washes = [
             Tokens.washToday, Tokens.washRoutines, Tokens.washTabs,
             Tokens.washMethods, Tokens.washVideos, Tokens.washStats, Tokens.washTools,
         ]
         for w in washes {
-            let composited = w.resolved(dark: dark).over(bg)
+            let composited = theme.value(w).over(bg)
             let c = ink.contrast(composited)
-            #expect(c >= 7.0, "\(w.name) ink contrast (\(dark ? "dark" : "light")): \(c)")
+            #expect(c >= 7.0, "\(w.name) ink contrast (\(theme.rawValue)): \(c)")
         }
     }
 
-    @Test(arguments: [false, true])
-    func pairsMeetTheirMinimum(dark: Bool) {
+    @Test(arguments: StudioTheme.allCases)
+    func pairsMeetTheirMinimum(theme: StudioTheme) {
         for (fg, bg, min) in Self.pairs {
-            let c = fg.resolved(dark: dark).contrast(bg.resolved(dark: dark))
-            #expect(c >= min, "\(fg.name) on \(bg.name) (\(dark ? "dark" : "light")): \(c)")
+            let c = theme.value(fg).contrast(theme.value(bg))
+            #expect(c >= min, "\(fg.name) on \(bg.name) (\(theme.rawValue)): \(c)")
         }
     }
 }

@@ -1,10 +1,11 @@
 import AppKit
+import os
 import SwiftUI
 
 /// DESIGN-v3.md tokens ("Estudio Cromático"). Every colour has a light and a dark value and resolves
 /// with the system appearance; nothing else in the app hard-codes a colour. Existing v1/v2 names are
 /// preserved so parallel modules (Fretboard) compile unchanged.
-public struct RGBA: Sendable, Equatable {
+public struct RGBA: Sendable, Hashable {
     public let r, g, b, a: Double
     public init(_ hex: UInt32, alpha: Double = 1) {
         r = Double((hex >> 16) & 0xFF) / 255
@@ -29,7 +30,14 @@ public struct RGBA: Sendable, Equatable {
     }
 }
 
-public struct Token: Sendable {
+public struct Token: Sendable, Hashable {
+    private struct ColorKey: Hashable {
+        let token: Token
+        let light: StudioTheme
+        let dark: StudioTheme
+    }
+    private static let colors = OSAllocatedUnfairLock(initialState: [ColorKey: NSColor]())
+
     public let name: String
     public let light: RGBA
     public let dark: RGBA
@@ -41,14 +49,21 @@ public struct Token: Sendable {
     }
 
     public var nsColor: NSColor {
-        let (l, d) = (light, dark)
-        return NSColor(name: NSColor.Name(name)) { app in
-            let c = app.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? d : l
-            return NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
+        let choice = ThemePreferences.shared.choice
+        let key = ColorKey(token: self, light: choice.theme(dark: false), dark: choice.theme(dark: true))
+        return Self.colors.withLock { cache in
+            if let color = cache[key] { return color }
+            let light = key.light.value(self), dark = key.dark.value(self)
+            let color = NSColor(name: nil) { appearance in
+                let c = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+                return NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
+            }
+            cache[key] = color
+            return color
         }
     }
     public var color: Color { Color(nsColor: nsColor) }
-    public func resolved(dark isDark: Bool) -> RGBA { isDark ? dark : light }
+    public func resolved(dark isDark: Bool) -> RGBA { ThemePreferences.shared.choice.theme(dark: isDark).value(self) }
 
     /// Translucent wash derived from this hue (for menu highlights, badges and active pills).
     public func wash(lightAlpha: Double = 0.14, darkAlpha: Double = 0.20) -> Token {

@@ -27,3 +27,5 @@ build/
 /docs/briefs/
 /docs/handoff/
 /docs/reference/*.png
+/docs/design/themes/*
+!/docs/design/themes/overview.png

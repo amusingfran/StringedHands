@@ -26,12 +26,14 @@ class LiveLayerView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = false
+        NotificationCenter.default.addObserver(self, selector: #selector(themeChanged), name: .studioThemeChanged, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
-    override func viewDidChangeEffectiveAppearance() { effectiveAppearance.performAsCurrentDrawingAppearance { colorsChanged() } }
+    override func viewDidChangeEffectiveAppearance() { themeChanged() }
+    @objc private func themeChanged() { effectiveAppearance.performAsCurrentDrawingAppearance { colorsChanged() } }
     override func layout() {
         super.layout()
         CATransaction.begin()

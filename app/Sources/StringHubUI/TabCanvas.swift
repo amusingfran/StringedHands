@@ -53,6 +53,7 @@ final class TabDocumentView: NSView {
             l.isHidden = true
             layer?.addSublayer(l)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(themeChanged), name: .studioThemeChanged, object: nil)
         applyColors()
         setAccessibilityRole(.group)
         setAccessibilityLabel("Tab")
@@ -70,6 +71,10 @@ final class TabDocumentView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        themeChanged()
+    }
+
+    @objc private func themeChanged() {
         lines.removeAll()
         applyColors()
         needsDisplay = true

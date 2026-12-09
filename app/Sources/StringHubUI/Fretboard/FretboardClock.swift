@@ -26,11 +26,12 @@ final class ClockTrack: NSView {
         wantsLayer = true
         fill.anchorPoint = CGPoint(x: 0, y: 0.5)
         layer?.addSublayer(fill)
+        NotificationCenter.default.addObserver(self, selector: #selector(colors), name: .studioThemeChanged, object: nil)
         colors()
     }
     required init?(coder: NSCoder) { nil }
 
-    private func colors() {
+    @objc private func colors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = Tokens.surfaceSubtle.nsColor.cgColor
             fill.backgroundColor = Tokens.accentSignal.nsColor.cgColor

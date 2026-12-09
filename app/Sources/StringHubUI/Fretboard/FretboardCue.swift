@@ -49,10 +49,10 @@ final class CueImageView: NSImageView {
 
     func show(_ symbol: FretboardCue.Symbol, reduceMotion: Bool) {
         if reduceMotion { layer?.removeAllAnimations() }
+        contentTintColor = symbol.tint
         guard shown != symbol else { return }
         shown = symbol
         image = symbol.image()
-        contentTintColor = symbol.tint
         guard !reduceMotion else { return }
         let reveal = CABasicAnimation(keyPath: "opacity")
         reveal.fromValue = 0

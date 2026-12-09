@@ -1,19 +1,7 @@
 import StringHubDesign
 import SwiftUI
 
-struct BoardInk {
-    let color: Color
-    let light: RGBA
-    let dark: RGBA
-    init(name: String, light: RGBA, dark: RGBA) {
-        self.light = light
-        self.dark = dark
-        color = Color(nsColor: NSColor(name: NSColor.Name(name)) { appearance in
-            let value = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: value.r, green: value.g, blue: value.b, alpha: value.a)
-        })
-    }
-}
+typealias BoardInk = Token
 
 enum FretboardStyle {
     static let timber = BoardInk(name: "neck", light: RGBA(0x48332E), dark: RGBA(0x382C30))

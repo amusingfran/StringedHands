@@ -8,6 +8,10 @@ import SwiftUI
 // arrive through `onOpenURL`: implementing `application(_:open:)` here would stop SwiftUI from
 // creating the window at launch.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        ThemePreferences.shared.apply(ThemePreferences.shared.choice, persist: false)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -38,6 +42,7 @@ struct StringHubApp: App {
     var body: some Scene {
         Window("String Hub", id: "main") {
             RootView()
+                .tint(Tokens.ctaFill.color)
                 .environment(store)
                 .environment(session)
                 .environment(controls)
@@ -59,6 +64,7 @@ struct StringHubApp: App {
 
         Settings {
             SettingsView()
+                .tint(Tokens.ctaFill.color)
                 .environment(store)
                 .environment(session)
                 .environment(controls)

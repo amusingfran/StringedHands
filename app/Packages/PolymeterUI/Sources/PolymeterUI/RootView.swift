@@ -65,14 +65,23 @@ extension Finish {
     /// Cobalt/Cyan signal accent and vibrant multi-layer rhythm lamps.
     static func hub(dark: Bool) -> Finish {
         func c(_ t: Token) -> Color { let v = t.resolved(dark: dark); return Color(.sRGB, red: v.r, green: v.g, blue: v.b, opacity: v.a) }
+        let theme = ThemePreferences.shared.choice.theme(dark: dark)
+        let material: Finish
+        switch theme {
+        case .studio, .sky, .loftParade: material = .bone
+        case .clay: material = .clay
+        case .aloe: material = .lemon
+        case .midnight, .orbitVelvet: material = .midnight
+        case .black, .lagoon, .tokenFever: material = .graphite
+        }
         return Finish(
             body: c(Tokens.surfaceCanvas), bodyLit: c(Tokens.surfaceFloating), bodyShade: c(Tokens.surfaceSubtle),
-            well: dark ? Color(hex: 0x0B0D11) : Color(hex: 0xD8DCE6),
+            well: c(Tokens.surfaceSubtle),
             key: c(Tokens.surfaceFloating), keyLit: c(Tokens.surfaceFloating), keyShade: c(Tokens.surfaceSubtle),
             ink: c(Tokens.inkPrimary), inkDim: c(Tokens.inkMuted), keyInk: c(Tokens.inkPrimary),
             signal: c(Tokens.ctaFill), onSignal: c(Tokens.ctaInk),
-            screen: Color(hex: dark ? 0x0B0D12 : 0x131620), screenInk: Color(hex: 0xEFF2F8), screenDim: Color(hex: 0x969FB0),
-            shadow: dark ? 0.5 : 0.25, gleam: dark ? 0.22 : 0.82, isDark: dark
+            screen: material.screen, screenInk: material.screenInk, screenDim: material.screenDim,
+            shadow: material.shadow, gleam: material.gleam, isDark: dark
         )
     }
 }

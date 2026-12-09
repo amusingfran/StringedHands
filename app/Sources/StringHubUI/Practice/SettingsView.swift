@@ -11,6 +11,7 @@ public struct SettingsView: View {
         TabView {
             PracticeSettings().tabItem { Label("Practice", systemImage: "timer") }
             AudioSettings().tabItem { Label("Audio", systemImage: "hifispeaker") }
+            AppearanceSettings().tabItem { Label("Appearance", systemImage: "paintpalette") }
             DisplaySettings().tabItem { Label("Display", systemImage: "eye") }
             LibrarySettings().tabItem { Label("Library", systemImage: "books.vertical") }
             ControlsSettings().tabItem { Label("Controls", systemImage: "keyboard") }
