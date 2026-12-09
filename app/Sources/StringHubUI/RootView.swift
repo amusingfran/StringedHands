@@ -141,6 +141,7 @@ struct ResourcePane: View {
         case .tab: CenterColumn()
         case .method(let p, let page): MethodReader(path: p, page: page)
         case .video(let p, let seg): VideoPage(path: p, segment: seg)
+        case .audio(let p): AudioPage(path: p)
         case .routine(let p): RoutinePage(path: p)
         }
     }

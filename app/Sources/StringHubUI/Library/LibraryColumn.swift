@@ -13,6 +13,7 @@ extension LibrarySection {
         case .tabs: Tokens.hueTabs
         case .methods: Tokens.hueMethods
         case .videos: Tokens.hueVideos
+        case .audio: Tokens.hueTools
         case .stats: Tokens.hueStats
         }
     }
@@ -24,6 +25,7 @@ extension LibrarySection {
         case .tabs: Tokens.washTabs
         case .methods: Tokens.washMethods
         case .videos: Tokens.washVideos
+        case .audio: Tokens.washTools
         case .stats: Tokens.washStats
         }
     }
@@ -37,7 +39,7 @@ extension ItemKind {
         case .video, .segment, .playlist: Tokens.hueVideos
         case .routine: Tokens.hueRoutines
         case .journal: Tokens.hueToday
-        case .note: Tokens.hueTools
+        case .note, .audio: Tokens.hueTools
         }
     }
 }
@@ -116,7 +118,7 @@ struct LibraryColumn: View {
                 .listRowBackground(Color.clear)
 
                 if libraryExpanded {
-                    ForEach([LibrarySection.routines, .tabs, .methods, .videos, .stats]) { sec in
+                    ForEach([LibrarySection.routines, .tabs, .methods, .videos, .audio, .stats]) { sec in
                         SidebarNavRow(
                             title: sec.title,
                             symbol: sec.symbol,
@@ -276,6 +278,7 @@ struct LibraryColumn: View {
         case .tabs: n = lib.list(.tab).count
         case .methods: n = lib.list(.method).count
         case .videos: n = lib.list(.video).count
+        case .audio: n = lib.list(.audio).count
         }
         return n > 0 ? "\(n)" : nil
     }
@@ -287,6 +290,7 @@ struct LibraryColumn: View {
         case .stats: return sec == .stats
         case .tab: return sec == .tabs
         case .video: return sec == .videos
+        case .audio: return sec == .audio
         case .routine: return sec == .routines
         case .browse(let active): return active == sec
         default: return false
@@ -722,6 +726,10 @@ struct BrowsePage: View {
     @State private var filter = ""
     @State private var videoLink = ""
     @State private var addingVideo = false
+    /// The folder being browsed, as path components under the section's folder.
+    @State private var folder: [String] = []
+    @State private var naming = false
+    @State private var newFolderName = ""
 
     private var items: [LibraryItem] {
         let raw: [LibraryItem]
@@ -730,6 +738,7 @@ struct BrowsePage: View {
         case .tabs: raw = lib.list(.tab)
         case .methods: raw = lib.list(.method)
         case .videos: raw = lib.list(.playlist) + lib.list(.video)
+        case .audio: raw = lib.list(.audio)
         case .stats: raw = []
         }
         let q = filter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -742,17 +751,27 @@ struct BrowsePage: View {
     }
 
     var body: some View {
-        let list = items
+        let all = items
+        let browsing = filter.trimmingCharacters(in: .whitespaces).isEmpty && hasFolders
+        let list = browsing ? all.filter { dir(of: $0) == folder } : all
+        let subs = browsing ? subfolders(all) : []
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header(count: list.count)
+                header(count: all.count)
 
                 if section == .videos {
                     addVideoCard
                 }
 
-                if list.isEmpty {
+                if browsing {
+                    folderBar
+                    if !subs.isEmpty { folderGrid(subs) }
+                }
+
+                if list.isEmpty && subs.isEmpty {
                     emptyCard
+                } else if list.isEmpty {
+                    EmptyView()
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { idx, it in
@@ -772,6 +791,100 @@ struct BrowsePage: View {
         }
         .background(Tokens.surfaceCanvas.color)
         .onAppear { lib.section = section }
+        .onChange(of: section) { _, _ in folder = [] }
+        .alert("New folder", isPresented: $naming) {
+            TextField("Name", text: $newFolderName)
+            Button("Create") {
+                if lib.createFolder(newFolderName, in: currentDir) != nil { folder.append(newFolderName.trimmingCharacters(in: .whitespaces)) }
+                newFolderName = ""
+            }
+            Button("Cancel", role: .cancel) { newFolderName = "" }
+        } message: {
+            Text("Inside \(([folderName] + folder).joined(separator: " › ")).")
+        }
+    }
+
+    // MARK: Folders
+
+    /// Sections whose files live in folders the user organises.
+    private var hasFolders: Bool { [.tabs, .methods, .videos, .audio].contains(section) }
+
+    /// The folder being browsed, relative to the data folder.
+    private var currentDir: String { ([folderName] + folder).joined(separator: "/") }
+
+    /// Folder components of an item under its section folder; Calibre books sit in "Calibre".
+    private func dir(of it: LibraryItem) -> [String] {
+        if it.path.hasPrefix("/") { return ["Calibre"] }
+        let parts = it.path.split(separator: "/").map(String.init)
+        return Array(parts.dropFirst().dropLast())
+    }
+
+    /// Folders directly inside the current one: from the files, plus empty ones on disk.
+    private func subfolders(_ all: [LibraryItem]) -> [(name: String, count: Int)] {
+        _ = lib.version
+        var counts: [String: Int] = [:]
+        for it in all {
+            let d = dir(of: it)
+            guard d.count > folder.count, Array(d.prefix(folder.count)) == folder else { continue }
+            counts[d[folder.count], default: 0] += 1
+        }
+        for name in lib.subfolders(of: currentDir) where counts[name] == nil { counts[name] = 0 }
+        return counts.map { ($0.key, $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private var folderBar: some View {
+        HStack(spacing: 6) {
+            crumb(folderName, depth: 0)
+            ForEach(Array(folder.enumerated()), id: \.offset) { i, name in
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tokens.inkMuted.color)
+                crumb(name, depth: i + 1)
+            }
+            Spacer()
+            if folder.first != "Calibre" {
+                Button { naming = true } label: { Label("New folder", systemImage: "folder.badge.plus") }
+                    .buttonStyle(.bordered)
+                if section != .videos {
+                    Button { lib.presentAddPanel(into: currentDir) } label: { Label("Add files here", systemImage: "plus") }
+                        .buttonStyle(.bordered)
+                }
+            }
+        }
+        .font(.ui(12, .medium))
+    }
+
+    private func crumb(_ name: String, depth: Int) -> some View {
+        let here = depth == folder.count
+        return Button { folder = Array(folder.prefix(depth)) } label: {
+            HStack(spacing: 5) {
+                if depth == 0 { Image(systemName: "folder.fill").foregroundStyle(section.hue.color) }
+                Text(name).font(.ui(13, here ? .semibold : .medium))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(here ? section.wash.color : .clear, in: .rect(cornerRadius: Radius.xs))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(here ? Tokens.inkPrimary.color : Tokens.inkMuted.color)
+        .dropDestination(for: String.self) { paths, _ in
+            let target = ([folderName] + folder.prefix(depth)).joined(separator: "/")
+            paths.forEach { lib.move($0, to: target) }
+            return !paths.isEmpty
+        }
+        .help(depth < folder.count ? "Go to \(name). Drop files here to move them." : name)
+    }
+
+    private func folderGrid(_ subs: [(name: String, count: Int)]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
+            ForEach(subs, id: \.name) { f in
+                FolderTile(name: f.name, count: f.count, hue: section.hue, wash: section.wash) {
+                    folder.append(f.name)
+                } onDrop: { paths in
+                    let target = currentDir + "/" + f.name
+                    paths.forEach { lib.move($0, to: target) }
+                }
+            }
+        }
     }
 
     private func header(count: Int) -> some View {
@@ -872,6 +985,7 @@ struct BrowsePage: View {
         case .routines: "Structured Markdown practice blocks with linked tabs, method pages and segments"
         case .tabs: "Guitar Pro (.gp, .gpx, .gp5) and LilyPond (.ly) scores in your Guitar folder"
         case .videos: "Saved YouTube lessons, practice loops and playlists"
+        case .audio: "Tracks that come with your books, backing tracks and songs (mp3, m4a, wav, aiff, flac)"
         case .methods: "Method books from your folder and Calibre"
         default: "Library items"
         }
@@ -882,6 +996,7 @@ struct BrowsePage: View {
         case .routines: "Write routines as Markdown files in Routines/ with one numbered line per block."
         case .tabs: "Drop .gp, .gpx, .gp5 or LilyPond .ly files into Tabs/ (subfolders become groups)."
         case .videos: "Paste any YouTube URL above to fetch its title and start saving practice segments."
+        case .audio: "Add a book's audio folder with Add files; each folder stays together."
         default: "Add files to your practice folder and rescan."
         }
     }
@@ -892,6 +1007,7 @@ struct BrowsePage: View {
         case .tabs: "Tabs"
         case .methods: "Methods"
         case .videos: "Videos"
+        case .audio: "Audio"
         default: "Journal"
         }
     }
@@ -904,6 +1020,47 @@ struct BrowsePage: View {
             if await lib.addVideo(trimmed) != nil { videoLink = "" }
             addingVideo = false
         }
+    }
+}
+
+/// A folder in a browse page: open it, or drop library files on it to move them in.
+struct FolderTile: View {
+    let name: String
+    let count: Int
+    let hue: Token
+    let wash: Token
+    let open: () -> Void
+    let onDrop: ([String]) -> Void
+    @State private var targeted = false
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                Image(systemName: targeted ? "folder.fill.badge.plus" : "folder.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(hue.color)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.hub(TypeScale.body, .semibold)).lineLimit(1)
+                    Text(count == 1 ? "1 item" : "\(count) items")
+                        .font(.hub(TypeScale.small))
+                        .foregroundStyle(Tokens.inkMuted.color)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 52)
+            .background(targeted || hover ? wash.color : Tokens.surfacePanel.color, in: .rect(cornerRadius: Radius.sm))
+            .overlay(RoundedRectangle(cornerRadius: Radius.sm).strokeBorder(targeted ? hue.color : Tokens.borderHairline.color, lineWidth: targeted ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .dropDestination(for: String.self) { paths, _ in
+            onDrop(paths)
+            return !paths.isEmpty
+        } isTargeted: { targeted = $0 }
+        .help("Open \(name). Drop files here to move them in.")
     }
 }
 
@@ -946,6 +1103,9 @@ struct LibraryRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .draggable(item.path) {
+                Label(item.title, systemImage: "doc").padding(6)
+            }
 
             if item.kind == .routine {
                 Button {

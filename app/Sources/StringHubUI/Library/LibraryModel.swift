@@ -20,11 +20,12 @@ public enum Resource: Hashable, Sendable {
     case tab(String)
     case method(String, page: Int)
     case video(String, segment: String?)
+    case audio(String)
     case routine(String)
 
     var path: String? {
         switch self {
-        case .tab(let p), .method(let p, _), .video(let p, _), .routine(let p), .markdown(let p): p
+        case .tab(let p), .method(let p, _), .video(let p, _), .audio(let p), .routine(let p), .markdown(let p): p
         default: nil
         }
     }
@@ -33,7 +34,7 @@ public enum Resource: Hashable, Sendable {
 }
 
 public enum LibrarySection: String, CaseIterable, Identifiable, Sendable {
-    case today, routines, tabs, methods, videos, stats
+    case today, routines, tabs, methods, videos, audio, stats
     public var id: String { rawValue }
 
     var title: String {
@@ -43,6 +44,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Sendable {
         case .tabs: "Tabs"
         case .methods: "Methods"
         case .videos: "Videos"
+        case .audio: "Audio"
         case .stats: "Statistics"
         }
     }
@@ -54,6 +56,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Sendable {
         case .tabs: "guitars"
         case .methods: "books.vertical"
         case .videos: "play.rectangle"
+        case .audio: "waveform"
         case .stats: "chart.bar.xaxis"
         }
     }
@@ -72,6 +75,7 @@ extension ItemKind {
         case .routine: "Routine"
         case .journal: "Journal"
         case .note: "Note"
+        case .audio: "Audio"
         }
     }
 
@@ -87,6 +91,7 @@ extension ItemKind {
         case .routine: "list.number"
         case .journal: "calendar"
         case .note: "note.text"
+        case .audio: "waveform"
         }
     }
 }
@@ -97,6 +102,8 @@ extension ItemKind {
 @MainActor
 @Observable
 public final class LibraryModel {
+    /// The practice-audio player (one track at a time; keeps playing while you browse).
+    public let audio = AudioTrackPlayer()
     public let session: SessionStore
     public var hub: HubStore { session.hub }
 
@@ -300,6 +307,7 @@ public final class LibraryModel {
         switch url.pathExtension.lowercased() {
         case "gp", "gpx", "gp5", "gp4", "gp3", "ly": return "Tabs"
         case "pdf", "epub": return "Methods"
+        case "mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "caf": return "Audio"
         default: return nil
         }
     }
@@ -307,52 +315,132 @@ public final class LibraryModel {
     /// Copies tabs and methods (files, or every file inside dropped folders) into the data folder
     /// and reindexes. Originals are never moved or changed; a name already taken gets " 2", " 3"…
     @discardableResult
-    public func addFiles(_ urls: [URL]) -> Int {
+    public func addFiles(_ urls: [URL], into folder: String? = nil) -> Int {
         let fm = FileManager.default
-        var files: [URL] = []
+        // Each file with the sub-path it keeps: a dropped folder stays one folder (a book's audio,
+        // a set of exercises), named as it was.
+        var files: [(URL, String)] = []
         for u in urls {
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: u.path, isDirectory: &isDir) else { continue }
             if isDir.boolValue, let e = fm.enumerator(at: u, includingPropertiesForKeys: nil,
                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
-                for case let f as URL in e where Self.destination(for: f) != nil { files.append(f) }
+                let base = u.deletingLastPathComponent().standardizedFileURL.path + "/"
+                for case let f as URL in e where Self.destination(for: f) != nil {
+                    let rel = f.deletingLastPathComponent().standardizedFileURL.path + "/"
+                    files.append((f, rel.hasPrefix(base) ? String(rel.dropFirst(base.count)) : ""))
+                }
             } else if Self.destination(for: u) != nil {
-                files.append(u)
+                files.append((u, ""))
             }
         }
         var added = 0
-        for f in files {
-            guard let folder = Self.destination(for: f) else { continue }
-            let dir = root.appendingPathComponent(folder, isDirectory: true)
+        for (f, sub) in files {
+            guard let top = Self.destination(for: f) else { continue }
+            // Into the folder being browsed when it is of the same kind, else the kind's own folder.
+            let base = folder.flatMap { $0 == top || $0.hasPrefix(top + "/") ? $0 : nil } ?? top
+            let dir = root.appendingPathComponent(base, isDirectory: true).appendingPathComponent(sub, isDirectory: true)
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            if f.standardizedFileURL.path.hasPrefix(dir.standardizedFileURL.path + "/") { continue }
+            if f.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path + "/") { continue }
             let stem = f.deletingPathExtension().lastPathComponent, ext = f.pathExtension
-            var target = dir.appendingPathComponent(f.lastPathComponent)
+            var dest = dir.appendingPathComponent(f.lastPathComponent)
             var n = 2
-            while fm.fileExists(atPath: target.path) {
-                target = dir.appendingPathComponent("\(stem) \(n).\(ext)"); n += 1
+            while fm.fileExists(atPath: dest.path) {
+                dest = dir.appendingPathComponent("\(stem) \(n).\(ext)"); n += 1
             }
-            if (try? fm.copyItem(at: f, to: target)) != nil { added += 1 }
+            if (try? fm.copyItem(at: f, to: dest)) != nil { added += 1 }
         }
         let skipped = urls.isEmpty ? 0 : max(0, urls.count - added)
         if added > 0 {
             refresh(force: true)
             session.message = added == 1 ? "Added 1 file to your library." : "Added \(added) files to your library."
         } else if skipped > 0 {
-            session.message = "Nothing added. The library takes Guitar Pro tabs (.gp, .gpx, .gp5), LilyPond exercises (.ly), and PDF or EPUB methods."
+            session.message = "Nothing added. The library takes Guitar Pro tabs (.gp, .gpx, .gp5), LilyPond exercises (.ly), PDF or EPUB methods and audio (mp3, m4a, wav, aiff, flac)."
         }
         return added
     }
 
     /// Lets the user pick tabs, methods or whole folders to copy into the library.
-    public func presentAddPanel() {
+    public func presentAddPanel(into folder: String? = nil) {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true
         p.canChooseDirectories = true
         p.canChooseFiles = true
         p.prompt = "Add to library"
-        p.message = "Choose tabs (.gp, .gpx, .gp5, .ly), methods (PDF, EPUB) or folders. They are copied into \(root.lastPathComponent); the originals stay where they are."
-        if p.runModal() == .OK { addFiles(p.urls) }
+        p.message = "Choose tabs (.gp, .gpx, .gp5, .ly), methods (PDF, EPUB), audio (mp3, m4a, wav…) or whole folders. They are copied into \(root.lastPathComponent); the originals stay where they are."
+        if p.runModal() == .OK { addFiles(p.urls, into: folder) }
+    }
+
+    // MARK: Folders
+
+    /// A new folder `name` inside `dir` (relative to the data folder). Nil if the name is empty or taken.
+    @discardableResult
+    public func createFolder(_ name: String, in dir: String) -> String? {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+        guard !clean.isEmpty, !clean.hasPrefix(".") else { return nil }
+        let rel = dir.isEmpty ? clean : "\(dir)/\(clean)"
+        let u = root.appendingPathComponent(rel, isDirectory: true)
+        guard !FileManager.default.fileExists(atPath: u.path) else {
+            session.message = "A folder named “\(clean)” already exists here."
+            return nil
+        }
+        do {
+            try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+            version &+= 1
+            return rel
+        } catch {
+            session.message = "Could not create the folder: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    /// Moves a library file (and a method's `.exercises.md` beside it) into `dir`, keeping its tags.
+    public func move(_ rel: String, to dir: String) {
+        guard !rel.hasPrefix("/") else { session.message = "Calibre books stay in Calibre."; return }
+        let fm = FileManager.default
+        let src = url(rel)
+        let name = src.lastPathComponent
+        let newRel = "\(dir)/\(name)"
+        guard newRel != rel else { return }
+        let dst = url(newRel)
+        guard !fm.fileExists(atPath: dst.path) else { session.message = "“\(name)” is already in that folder."; return }
+        let tags = (try? store?.tagsOf(path: rel)) ?? []
+        do {
+            try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.moveItem(at: src, to: dst)
+            let ex = src.deletingPathExtension().appendingPathExtension("exercises.md")
+            if fm.fileExists(atPath: ex.path) {
+                try? fm.moveItem(at: ex, to: dst.deletingPathExtension().appendingPathExtension("exercises.md"))
+            }
+        } catch {
+            session.message = "Could not move “\(name)”: \(error.localizedDescription)"
+            return
+        }
+        if main.path == rel { main = Self.renamed(main, to: newRel) }
+        refreshNow()
+        if !tags.isEmpty { try? store?.setTags(path: newRel, tags: tags) }
+        version &+= 1
+    }
+
+    private static func renamed(_ r: Resource, to p: String) -> Resource {
+        switch r {
+        case .tab: .tab(p)
+        case .method(_, let page): .method(p, page: page)
+        case .video(_, let s): .video(p, segment: s)
+        case .audio: .audio(p)
+        case .routine: .routine(p)
+        case .markdown: .markdown(p)
+        default: r
+        }
+    }
+
+    /// Folders on disk directly inside `dir` (relative), hidden ones left out.
+    func subfolders(of dir: String) -> [String] {
+        let u = root.appendingPathComponent(dir, isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        return names.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+            .map(\.lastPathComponent)
+            .filter { !$0.hasPrefix(".") }
     }
 
     /// Opens the data folder in Finder.
@@ -362,7 +450,7 @@ public final class LibraryModel {
 
     private func createFolders() {
         let fm = FileManager.default
-        for f in ["Tabs", "Methods", "Videos", "Playlists", "Routines"] {
+        for f in ["Tabs", "Methods", "Videos", "Audio", "Playlists", "Routines"] {
             let u = root.appendingPathComponent(f, isDirectory: true)
             if !fm.fileExists(atPath: u.path) { try? fm.createDirectory(at: u, withIntermediateDirectories: true) }
         }
@@ -457,6 +545,8 @@ public final class LibraryModel {
             r = .video(first, segment: nil)
         case .journal, .note:
             r = .markdown(item.path)
+        case .audio:
+            r = .audio(item.path)
         }
         if item.kind != .playlist && item.kind != .video && item.kind != .segment { playlist = nil }
         show(r, inSplit: inSplit)

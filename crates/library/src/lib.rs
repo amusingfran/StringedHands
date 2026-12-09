@@ -22,6 +22,8 @@ pub use files::{Exercise, Routine, RoutineBlock, Segment, Video};
 pub const TABS: &str = "Tabs";
 pub const METHODS: &str = "Methods";
 pub const VIDEOS: &str = "Videos";
+/// Practice audio: the tracks that come with books, backing tracks, songs to play along with.
+pub const AUDIO: &str = "Audio";
 pub const PLAYLISTS: &str = "Playlists";
 pub const ROUTINES: &str = "Routines";
 pub const JOURNAL: &str = "Journal";
@@ -30,8 +32,9 @@ pub const TAGS_FILE: &str = "Tags.md";
 
 pub const TAB_EXT: &[&str] = &["gp", "gpx", "gp5", "gp4", "gp3", "ly"];
 pub const METHOD_EXT: &[&str] = &["pdf", "epub"];
+pub const AUDIO_EXT: &[&str] = &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "caf"];
 
-const FOLDERS: &[&str] = &[TABS, METHODS, VIDEOS, PLAYLISTS, ROUTINES, JOURNAL, NOTES];
+const FOLDERS: &[&str] = &[TABS, METHODS, VIDEOS, AUDIO, PLAYLISTS, ROUTINES, JOURNAL, NOTES];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -45,6 +48,7 @@ pub enum Kind {
     Routine,
     Journal,
     Note,
+    Audio,
 }
 
 impl Kind {
@@ -60,6 +64,7 @@ impl Kind {
             Kind::Routine => "routine",
             Kind::Journal => "journal",
             Kind::Note => "note",
+            Kind::Audio => "audio",
         }
     }
 
@@ -75,6 +80,7 @@ impl Kind {
             "routine" => Kind::Routine,
             "journal" => Kind::Journal,
             "note" => Kind::Note,
+            "audio" => Kind::Audio,
             _ => return None,
         })
     }
@@ -297,7 +303,7 @@ impl Library {
         }
         if tags_changed {
             // Files that cannot carry frontmatter take their tags from Tags.md.
-            let mut st = tx.prepare("SELECT id, path FROM items WHERE kind IN ('tab', 'method', 'chapter', 'exercise')")?;
+            let mut st = tx.prepare("SELECT id, path FROM items WHERE kind IN ('tab', 'method', 'chapter', 'exercise', 'audio')")?;
             let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
             drop(st);
             for (id, path) in rows {
@@ -623,6 +629,7 @@ fn indexable(rel: &str) -> bool {
     match top(rel) {
         TABS => TAB_EXT.contains(&e.as_str()),
         METHODS => METHOD_EXT.contains(&e.as_str()) || rel.ends_with(".exercises.md"),
+        AUDIO => AUDIO_EXT.contains(&e.as_str()),
         _ => e == "md",
     }
 }
@@ -714,6 +721,7 @@ fn items_for(
             }
         }
         METHODS => out.push(entry(Kind::Method, rel, title_of(rel), folder_of(rel), None, tags_for(rel), String::new())),
+        AUDIO => out.push(entry(Kind::Audio, rel, title_of(rel), folder_of(rel), None, tags_for(rel), String::new())),
         VIDEOS => {
             if let Some(v) = files::parse_video(&read()?) {
                 let channel = v.channel.clone().unwrap_or_else(|| "Video".into());
@@ -806,6 +814,18 @@ mod tests {
         assert_eq!(lib.list(Kind::Playlist).unwrap()[0].location, "Playlists · 1 video");
         assert!(lib.search("\"", 10).unwrap().is_empty());
         assert_eq!(lib.routine("Routines/Daily.md").unwrap().blocks[1].anchor.as_deref(), Some("p=34"));
+    }
+
+    #[test]
+    fn audio_tracks_are_indexed_by_folder() {
+        let (d, mut lib) = sample();
+        put(d.path(), "Audio/Speed Mechanics/Track 01.mp3", "ID3");
+        put(d.path(), "Audio/Speed Mechanics/cover.jpg", "jpeg");
+        lib.refresh().unwrap();
+        let a = lib.list(Kind::Audio).unwrap();
+        assert_eq!(titles(&a), ["Track 01"]);
+        assert_eq!(a[0].location, "Audio · Speed Mechanics");
+        assert_eq!(lib.search("track 01", 10).unwrap()[0].kind, Kind::Audio);
     }
 
     #[test]

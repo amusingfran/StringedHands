@@ -63,7 +63,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Bring in your tabs and books")
                     .font(.hub(TypeScale.heading, .semibold))
-                Text("Add Guitar Pro tabs (.gp, .gpx, .gp5), LilyPond exercises (.ly) and PDF or EPUB methods. They are copied into your \(lib.root.lastPathComponent) folder, so the originals stay untouched. You can also drag files or whole folders onto this window.")
+                Text("Add Guitar Pro tabs (.gp, .gpx, .gp5), LilyPond exercises (.ly), PDF or EPUB methods and audio tracks (mp3, m4a, wav). They are copied into your \(lib.root.lastPathComponent) folder, so the originals stay untouched. You can also drag files or whole folders onto this window.")
                     .font(.hub(TypeScale.small))
                     .foregroundStyle(Tokens.inkMuted.color)
                     .fixedSize(horizontal: false, vertical: true)

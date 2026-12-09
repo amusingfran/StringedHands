@@ -203,7 +203,7 @@ struct SessionToolbar: ViewModifier {
         case .video: return Tokens.hueVideos
         case .routine: return Tokens.hueRoutines
         case .stats, .fretboard: return Tokens.hueStats
-        case .metronome, .tuner, .markdown: return Tokens.hueTools
+        case .metronome, .tuner, .markdown, .audio: return Tokens.hueTools
         case .browse(let sec): return sec.hue
         }
     }

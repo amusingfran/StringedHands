@@ -6182,6 +6182,7 @@ public enum ItemKind {
     case routine
     case journal
     case note
+    case audio
 }
 
 
@@ -6218,6 +6219,8 @@ public struct FfiConverterTypeItemKind: FfiConverterRustBuffer {
         case 9: return .journal
         
         case 10: return .note
+        
+        case 11: return .audio
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -6265,6 +6268,10 @@ public struct FfiConverterTypeItemKind: FfiConverterRustBuffer {
         
         case .note:
             writeInt(&buf, Int32(10))
+        
+        
+        case .audio:
+            writeInt(&buf, Int32(11))
         
         }
     }

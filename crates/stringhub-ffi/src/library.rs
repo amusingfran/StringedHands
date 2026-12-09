@@ -21,6 +21,7 @@ pub enum ItemKind {
     Routine,
     Journal,
     Note,
+    Audio,
 }
 
 impl From<lb::Kind> for ItemKind {
@@ -36,6 +37,7 @@ impl From<lb::Kind> for ItemKind {
             lb::Kind::Routine => ItemKind::Routine,
             lb::Kind::Journal => ItemKind::Journal,
             lb::Kind::Note => ItemKind::Note,
+            lb::Kind::Audio => ItemKind::Audio,
         }
     }
 }
@@ -53,6 +55,7 @@ impl From<ItemKind> for lb::Kind {
             ItemKind::Routine => lb::Kind::Routine,
             ItemKind::Journal => lb::Kind::Journal,
             ItemKind::Note => lb::Kind::Note,
+            ItemKind::Audio => lb::Kind::Audio,
         }
     }
 }
