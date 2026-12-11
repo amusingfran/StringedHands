@@ -68,7 +68,7 @@ extension Finish {
         let theme = ThemePreferences.shared.choice.theme(dark: dark)
         let material: Finish
         switch theme {
-        case .studio, .sky, .loftParade: material = .bone
+        case .studio, .sky, .loftParade, .dialUp: material = .bone
         case .clay: material = .clay
         case .aloe: material = .lemon
         case .midnight, .orbitVelvet: material = .midnight

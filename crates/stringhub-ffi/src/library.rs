@@ -381,3 +381,22 @@ pub fn format_video_time(seconds: f64) -> String { lb::files::format_time(second
 
 #[uniffi::export]
 pub fn parse_video_time(text: String) -> Option<f64> { lb::files::parse_time(&text) }
+
+/// What importing a practice pack did (see `library::packs`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PackImport {
+    pub title: String,
+    pub author: Option<String>,
+    pub copied: Vec<String>,
+    pub skipped: Vec<String>,
+    /// Resources the pack's routines link to that the library does not have (a book to bring).
+    pub missing: Vec<String>,
+}
+
+/// Copy the practice pack at `folder` into the data folder `root`. Never overwrites.
+#[uniffi::export]
+pub fn import_practice_pack(folder: String, root: String) -> Result<PackImport, HubError> {
+    let r = lb::packs::import_pack(std::path::Path::new(&folder), std::path::Path::new(&root))
+        .map_err(|e| HubError::File { message: e.to_string() })?;
+    Ok(PackImport { title: r.info.title, author: r.info.author, copied: r.copied, skipped: r.skipped, missing: r.missing })
+}

@@ -25,6 +25,15 @@ Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
 
 La app pesa unos 21 MB. Los sonidos de guitarra «Realistic» y «Light» (38 MB) no van dentro: se descargan solos la primera vez que la abres, se verifican con SHA-256 y quedan en `~/Library/Application Support/StringHub/SoundFonts`. Mientras tanto suena el sonido sintético. El estado y un botón para reintentar están en Settings › Audio.
 
+## Instalar sin compilar (DMG)
+`./scripts/make-dmg.sh` deja `dist.nosync/StringHub-<versión>.dmg` (unos 8 MB): la app, un acceso a Aplicaciones y una nota «Read me first». La app no está notarizada por Apple, así que la primera vez hay que abrirla desde Configuración del Sistema › Privacidad y seguridad › «Abrir de todos modos». Solo para Apple Silicon.
+
+## Asistente (MCP)
+`stringhub-mcp` es un servidor MCP local que va dentro de la app. Con él, Claude u otro asistente compatible puede leer tus rutinas, tu diario y tu biblioteca, ver tus estadísticas y escribir rutinas nuevas cuando se lo pides. Solo toca tu carpeta de datos y nunca borra ni reemplaza archivos. Settings › Assistant muestra la configuración lista para copiar.
+
+## Paquetes de práctica
+Un paquete es una carpeta con `Routines/` (y si hace falta `Tabs/`, `Playlists/`, `Notes/`, `Audio/`) y un `pack.md` opcional con `title`, `author` y `description`. Library › Import Practice Pack… lo copia en subcarpetas con su nombre, corrige los enlaces y avisa qué recursos (un libro, por ejemplo) tienes que poner tú. Nada de lo tuyo se reemplaza. Quien arma un paquete no debe incluir material con derechos de otros.
+
 ## Cómo cargar tus archivos
 La app no trae música ni libros: cada quien usa los suyos. La primera vez que la abres, Home muestra una tarjeta para traerlos.
 

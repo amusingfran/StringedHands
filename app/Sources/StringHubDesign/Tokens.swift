@@ -165,15 +165,18 @@ public extension Font {
     /// Interface text: Geist under 18 pt, Space Grotesk from 18 pt up (headings, clock, BPM, tuner).
     /// Tabular figures everywhere.
     static func hub(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        Font(HubFonts.nsFont(size >= TypeScale.heading ? HubFonts.display : HubFonts.ui, size: size, weight: weight.ns))
+        if StudioTheme.dialUpActive { return Font(HubFonts.retro(display: size >= TypeScale.heading, size: size, weight: weight.ns)) }
+        return Font(HubFonts.nsFont(size >= TypeScale.heading ? HubFonts.display : HubFonts.ui, size: size, weight: weight.ns))
     }
     /// Space Grotesk at any size (fret numbers, readouts, metric cards).
     static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        Font(HubFonts.nsFont(HubFonts.display, size: size, weight: weight.ns))
+        if StudioTheme.dialUpActive { return Font(HubFonts.retro(display: true, size: size, weight: weight.ns)) }
+        return Font(HubFonts.nsFont(HubFonts.display, size: size, weight: weight.ns))
     }
     /// Geist at any size (EPUB prose, dense rows, small-caps group headers).
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        Font(HubFonts.nsFont(HubFonts.ui, size: size, weight: weight.ns))
+        if StudioTheme.dialUpActive { return Font(HubFonts.retro(display: false, size: size, weight: weight.ns)) }
+        return Font(HubFonts.nsFont(HubFonts.ui, size: size, weight: weight.ns))
     }
 }
 

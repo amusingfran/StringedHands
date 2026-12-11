@@ -4087,6 +4087,109 @@ public func FfiConverterTypeOutputInfo_lower(_ value: OutputInfo) -> RustBuffer 
 }
 
 
+/**
+ * What importing a practice pack did (see `library::packs`).
+ */
+public struct PackImport {
+    public var title: String
+    public var author: String?
+    public var copied: [String]
+    public var skipped: [String]
+    /**
+     * Resources the pack's routines link to that the library does not have (a book to bring).
+     */
+    public var missing: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(title: String, author: String?, copied: [String], skipped: [String], 
+        /**
+         * Resources the pack's routines link to that the library does not have (a book to bring).
+         */missing: [String]) {
+        self.title = title
+        self.author = author
+        self.copied = copied
+        self.skipped = skipped
+        self.missing = missing
+    }
+}
+
+#if compiler(>=6)
+extension PackImport: Sendable {}
+#endif
+
+
+extension PackImport: Equatable, Hashable {
+    public static func ==(lhs: PackImport, rhs: PackImport) -> Bool {
+        if lhs.title != rhs.title {
+            return false
+        }
+        if lhs.author != rhs.author {
+            return false
+        }
+        if lhs.copied != rhs.copied {
+            return false
+        }
+        if lhs.skipped != rhs.skipped {
+            return false
+        }
+        if lhs.missing != rhs.missing {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(title)
+        hasher.combine(author)
+        hasher.combine(copied)
+        hasher.combine(skipped)
+        hasher.combine(missing)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePackImport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PackImport {
+        return
+            try PackImport(
+                title: FfiConverterString.read(from: &buf), 
+                author: FfiConverterOptionString.read(from: &buf), 
+                copied: FfiConverterSequenceString.read(from: &buf), 
+                skipped: FfiConverterSequenceString.read(from: &buf), 
+                missing: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PackImport, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterOptionString.write(value.author, into: &buf)
+        FfiConverterSequenceString.write(value.copied, into: &buf)
+        FfiConverterSequenceString.write(value.skipped, into: &buf)
+        FfiConverterSequenceString.write(value.missing, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePackImport_lift(_ buf: RustBuffer) throws -> PackImport {
+    return try FfiConverterTypePackImport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePackImport_lower(_ value: PackImport) -> RustBuffer {
+    return FfiConverterTypePackImport.lower(value)
+}
+
+
 public struct Playlist {
     public var title: String
     public var items: [String]
@@ -6545,7 +6648,7 @@ public enum Prim {
     )
     case circle(x: Float, y: Float, r: Float, role: Role
     )
-    case notehead(x: Float, y: Float, w: Float, cross: Bool, role: Role
+    case notehead(x: Float, y: Float, w: Float, cross: Bool, `open`: Bool, role: Role
     )
     case curve(x1: Float, y1: Float, cx1: Float, cy1: Float, cx2: Float, cy2: Float, x2: Float, y2: Float, width: Float, role: Role
     )
@@ -6579,7 +6682,7 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
         case 3: return .circle(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), r: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
-        case 4: return .notehead(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), w: try FfiConverterFloat.read(from: &buf), cross: try FfiConverterBool.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
+        case 4: return .notehead(x: try FfiConverterFloat.read(from: &buf), y: try FfiConverterFloat.read(from: &buf), w: try FfiConverterFloat.read(from: &buf), cross: try FfiConverterBool.read(from: &buf), open: try FfiConverterBool.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
         )
         
         case 5: return .curve(x1: try FfiConverterFloat.read(from: &buf), y1: try FfiConverterFloat.read(from: &buf), cx1: try FfiConverterFloat.read(from: &buf), cy1: try FfiConverterFloat.read(from: &buf), cx2: try FfiConverterFloat.read(from: &buf), cy2: try FfiConverterFloat.read(from: &buf), x2: try FfiConverterFloat.read(from: &buf), y2: try FfiConverterFloat.read(from: &buf), width: try FfiConverterFloat.read(from: &buf), role: try FfiConverterTypeRole.read(from: &buf)
@@ -6627,12 +6730,13 @@ public struct FfiConverterTypePrim: FfiConverterRustBuffer {
             FfiConverterTypeRole.write(role, into: &buf)
             
         
-        case let .notehead(x,y,w,cross,role):
+        case let .notehead(x,y,w,cross,`open`,role):
             writeInt(&buf, Int32(4))
             FfiConverterFloat.write(x, into: &buf)
             FfiConverterFloat.write(y, into: &buf)
             FfiConverterFloat.write(w, into: &buf)
             FfiConverterBool.write(cross, into: &buf)
+            FfiConverterBool.write(`open`, into: &buf)
             FfiConverterTypeRole.write(role, into: &buf)
             
         
@@ -6706,6 +6810,8 @@ public enum Role {
     case ink
     case muted
     case staff
+    case accent(index: UInt8
+    )
 }
 
 
@@ -6729,6 +6835,9 @@ public struct FfiConverterTypeRole: FfiConverterRustBuffer {
         
         case 3: return .staff
         
+        case 4: return .accent(index: try FfiConverterUInt8.read(from: &buf)
+        )
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -6748,6 +6857,11 @@ public struct FfiConverterTypeRole: FfiConverterRustBuffer {
         case .staff:
             writeInt(&buf, Int32(3))
         
+        
+        case let .accent(index):
+            writeInt(&buf, Int32(4))
+            FfiConverterUInt8.write(index, into: &buf)
+            
         }
     }
 }
@@ -7877,6 +7991,17 @@ public func formatVideoTime(seconds: Double) -> String  {
 })
 }
 /**
+ * Copy the practice pack at `folder` into the data folder `root`. Never overwrites.
+ */
+public func importPracticePack(folder: String, root: String)throws  -> PackImport  {
+    return try  FfiConverterTypePackImport_lift(try rustCallWithError(FfiConverterTypeHubError_lift) {
+    uniffi_stringhub_ffi_fn_func_import_practice_pack(
+        FfiConverterString.lower(folder),
+        FfiConverterString.lower(root),$0
+    )
+})
+}
+/**
  * Output devices as the system reports them now.
  */
 public func listOutputs() -> [OutputInfo]  {
@@ -7976,6 +8101,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_func_format_video_time() != 10824) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_stringhub_ffi_checksum_func_import_practice_pack() != 38689) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_stringhub_ffi_checksum_func_list_outputs() != 64975) {

@@ -4,6 +4,7 @@
 use gp_format::{Beat, Jump, NoteValue, Song, Target, TPQ};
 
 use crate::display::*;
+use crate::engrave::{self, Clef};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View { Tab, TabRhythm }
@@ -46,8 +47,8 @@ impl M {
             gap: 11.0 * z,
             fret: 13.5 * z,
             small: 11.5 * z,
-            margin_l: 34.0 * z,
-            margin_r: 12.0 * z,
+            margin_l: 40.0 * z,
+            margin_r: 40.0 * z,
             lane: 30.0 * z,
             rhythm: 32.0 * z,
             sys_gap: 48.0 * z,
@@ -176,7 +177,8 @@ struct Prev { system: usize, x: f32, fret: u8, hammer: bool, slide: u8 }
 #[derive(Clone, Copy)]
 struct Staff {
     track: usize,
-    drums: bool,
+    /// A five-line staff in standard notation (drums, keys, voice…); `None`: tablature.
+    clef: Option<Clef>,
     lines: usize,
     row_a: f32,
     row_b: f32,
@@ -204,8 +206,17 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
     // Several staves need their names on the left.
     let margin_l = if multi { m.margin_l + 84.0 * m.z } else { m.margin_l };
 
+    // Clef and key signature before the first bar of each system, when a staff is in notation.
+    let engraved = tracks.iter().any(|&t| staff_clef(&song.tracks[t]).is_some());
+    let max_key = if tracks.iter().any(|&t| matches!(staff_clef(&song.tracks[t]), Some(Clef::Treble | Clef::Bass))) {
+        song.master_bars.iter().map(|b| b.key.unsigned_abs()).max().unwrap_or(0) as i8
+    } else {
+        0
+    };
+    let lead = if engraved { engrave::lead(m.gap, max_key) } else { 0.0 };
+
     // Break into systems.
-    let avail = (o.width - margin_l - m.margin_r).max(120.0 * m.z);
+    let avail = (o.width - margin_l - m.margin_r - lead).max(120.0 * m.z);
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     match o.mode {
         Mode::Line => ranges.push((0, plans.len())),
@@ -237,6 +248,9 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
     // Per staff, per voice: last note on each string (ligados, slides) and open effect runs.
     let mut prev: Vec<Vec<Vec<Option<Prev>>>> = vec![vec![vec![None; max_lines]; 4]; tracks.len()];
     let mut runs: Vec<Vec<[Option<(usize, f32, f32)>; 2]>> = vec![vec![[None, None]; 4]; tracks.len()];
+    let mut ties: Vec<engrave::Ties> = (0..tracks.len()).map(|_| engrave::new_ties()).collect();
+    // In a multitrack score each staff wears its own colour (name, marker and notes).
+    let ink_of = |k: usize| if multi { Role::Accent((k % 8) as u8) } else { Role::Ink };
 
     for (si, &(b0, b1)) in ranges.iter().enumerate() {
         let natural: f32 = plans[b0..b1].iter().map(bar_nat).sum();
@@ -246,7 +260,7 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
             Mode::Page if !(last && natural < 0.75 * avail) => ((avail - fixed) / (natural - fixed).max(1.0)).max(1.0),
             _ => 1.0,
         };
-        let sys_w = if stretch > 1.0 { avail } else { natural };
+        let sys_w = lead + if stretch > 1.0 { avail } else { natural };
         let x0 = margin_l;
         let top = y;
         // Stack the staves.
@@ -254,13 +268,14 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
         let mut sy = top;
         for &ti in &tracks {
             let t = &song.tracks[ti];
-            let drums = t.percussion;
-            let lines = if drums { 5 } else { t.tuning.len().max(1) };
-            let gap = if drums { m.gap * 0.9 } else { m.gap };
-            let st = sy + m.lane;
+            let clef = staff_clef(t);
+            let lines = if clef.is_some() { 5 } else { t.tuning.len().max(1) };
+            let gap = m.gap;
+            // Notation needs room for stems and ledger lines above and below the staff.
+            let st = sy + m.lane + if clef.is_some() { 3.0 * gap } else { 0.0 };
             let sb = st + (lines - 1) as f32 * gap;
-            let bottom = if rhythm { sb + m.rhythm } else { sb + 6.0 * m.z };
-            staves.push(Staff { track: ti, drums, lines, row_a: sy + 8.0 * m.z, row_b: sy + 21.0 * m.z, st, sb, bottom });
+            let bottom = if clef.is_some() { sb + 3.5 * gap } else if rhythm { sb + m.rhythm } else { sb + 6.0 * m.z };
+            staves.push(Staff { track: ti, clef, lines, row_a: sy + 8.0 * m.z, row_b: sy + 21.0 * m.z, st, sb, bottom });
             sy = bottom + if multi { 10.0 * m.z } else { 0.0 };
         }
         let first = staves[0];
@@ -276,7 +291,7 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                 let ly = sf.st + s as f32 * gap;
                 p.push(Prim::Line { x1: x0, y1: ly, x2: x0 + sys_w, y2: ly, width: 1.0, role: Role::Staff, dashed: false });
             }
-            if !sf.drums {
+            if sf.clef.is_none() {
                 for s in 0..sf.lines {
                     if let Some(&pitch) = t.tuning.get(s) {
                         const N: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -289,7 +304,14 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                 let label = t.label();
                 let name = if !t.short_name.trim().is_empty() && t.short_name.chars().count() < label.chars().count() && label == t.name.trim() { t.short_name.trim().to_string() } else { label };
                 let short: String = if name.chars().count() > 13 { name.chars().take(12).collect::<String>() + "…" } else { name };
-                p.push(Prim::Text { x: x0 - 18.0 * m.z, y: (sf.st + sf.sb) / 2.0, text: short, size: m.small, bold: true, anchor: Anchor::Right, role: Role::Ink, knockout: false });
+                let k = staves.iter().position(|s| s.track == sf.track).unwrap_or(0);
+                p.push(Prim::Text { x: x0 - 22.0 * m.z, y: (sf.st + sf.sb) / 2.0, text: short, size: m.small, bold: true, anchor: Anchor::Right, role: ink_of(k), knockout: false });
+                // Colour marker beside the staff.
+                p.push(Prim::Rect { x: x0 - 16.0 * m.z, y: sf.st, w: 3.5 * m.z, h: (sf.sb - sf.st).max(4.0 * m.z), role: ink_of(k) });
+            }
+            if let Some(clef) = sf.clef {
+                let ctx = engrave::Ctx { clef, st: sf.st, sb: sf.sb, gap, z: m.z, key: song.master_bars[b0].key, head_role: Role::Ink, group_len: TPQ, system: si, x_start: x0 + lead };
+                engrave::draw_start(&mut p, x0, &ctx);
             }
         }
         if multi {
@@ -298,7 +320,7 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
         }
         p.push(Prim::Text { x: x0, y: first.row_a, text: format!("{}", b0 + 1), size: m.small, bold: false, anchor: Anchor::Left, role: Role::Muted, knockout: false });
 
-        let mut x = x0;
+        let mut x = x0 + lead;
         for b in b0..b1 {
             let plan = &plans[b];
             let mb = &song.master_bars[b];
@@ -319,7 +341,7 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                     p.push(Prim::Line { x1: x + 1.25, y1: st, x2: x + 1.25, y2: sb, width: 2.5, role: Role::Ink, dashed: false });
                     p.push(Prim::Line { x1: x + 4.5 * m.z, y1: st, x2: x + 4.5 * m.z, y2: sb, width: 1.0, role: Role::Ink, dashed: false });
                     dots(&mut p, x + 8.0 * m.z);
-                } else {
+                } else if !(b == b0 && lead > 0.0) {
                     p.push(Prim::Line { x1: x, y1: st, x2: x, y2: sb, width: 1.25, role: Role::Staff, dashed: false });
                 }
                 if mb.repeat_end.is_some() {
@@ -387,6 +409,30 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                 let (st, sb, row_b, n_str) = (sf.st, sf.sb, sf.row_b, sf.lines);
                 let gap = if n_str > 1 { (sb - st) / (n_str - 1) as f32 } else { m.gap };
                 let ys = |s: usize| st + (n_str - 1 - s) as f32 * gap;
+                if let Some(clef) = sf.clef {
+                    let group_len = if mb.time_sig.1 == 8 && mb.time_sig.0 % 3 == 0 { TPQ * 3 / 2 } else { TPQ };
+                    let ctx = engrave::Ctx { clef, st, sb, gap, z: m.z, key: mb.key, head_role: ink_of(k), group_len, system: si, x_start: x0 + lead };
+                    let pitch = |n: &gp_format::Note| t.pitch(n);
+                    // A bar with nothing to play (or no voices at all): one whole rest in the middle.
+                    if tbar.voices.iter().all(|v| v.beats.iter().all(|b| b.notes.is_empty())) {
+                        engrave::smufl(&mut p, (x + end) / 2.0, st + gap, 0xE4E3, 0x1D13B, 4.0 * gap, Role::Ink);
+                        continue;
+                    }
+                    for (vi, v) in tbar.voices.iter().enumerate().take(4) {
+                        let mut tick = 0u32;
+                        let mut items = Vec::with_capacity(v.beats.len());
+                        for beat in v.beats.iter().filter(|b| !b.grace) {
+                            items.push((col_x(tick.min(plan.ticks.saturating_sub(1))), tick, beat));
+                            tick += beat.duration.ticks();
+                        }
+                        // A voice that only rests while another plays stays off the page.
+                        if items.iter().all(|(_, _, b)| b.notes.is_empty()) {
+                            continue;
+                        }
+                        engrave::engrave_voice(&mut p, &items, vi, &ctx, &pitch, &mut ties[k]);
+                    }
+                    continue;
+                }
                 for (vi, v) in tbar.voices.iter().enumerate().take(4) {
                     let mut tick = 0u32;
                     let mut group: Vec<(f32, u32, &Beat)> = Vec::new(); // rhythm beaming: (x, tick, beat)
@@ -473,11 +519,6 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                             }
                             tuplet_run.push(nx);
                         }
-                        if sf.drums {
-                            draw_drums(&mut p, beat, nx, st, gap, &m);
-                            tick += d;
-                            continue;
-                        }
                         // Effects lane runs (palm mute, let ring).
                         for (ri, on) in [beat.notes.iter().any(|n| n.effects.palm_mute), beat.notes.iter().any(|n| n.effects.let_ring)].into_iter().enumerate() {
                             let slot = &mut runs[k][vi][ri];
@@ -499,7 +540,7 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
                             let yy = ys(s);
                             let txt = fret_text(n);
                             let tw = txt.chars().count() as f32 * m.fret * 0.31;
-                            p.push(Prim::Text { x: nx, y: yy, text: txt, size: m.fret, bold: true, anchor: Anchor::Center, role: Role::Ink, knockout: true });
+                            p.push(Prim::Text { x: nx, y: yy, text: txt, size: m.fret, bold: true, anchor: Anchor::Center, role: ink_of(k), knockout: true });
                             let fx = &n.effects;
                             // Ligado or slide from the previous note on this string.
                             if let Some(pv) = prev[k][vi][s] {
@@ -570,39 +611,30 @@ pub fn layout_tracks(song: &Song, tracks: &[usize], o: &Options) -> Layout {
             }
         }
         doc_w = doc_w.max(x0 + sys_w + m.margin_r);
-        let staff_bottom = if rhythm { last_staff.sb + 22.0 * m.z } else { last_staff.sb };
+        let staff_bottom = if rhythm && last_staff.clef.is_none() { last_staff.sb + 22.0 * m.z } else { last_staff.sb };
         systems.push(System { x: x0, width: sys_w, top, bottom, staff_top: first.st, staff_bottom, first_bar: b0, end_bar: b1, prims: p });
         y = bottom + m.sys_gap;
     }
     Layout { systems, columns, bars, width: doc_w, height: y - m.sys_gap + 12.0 * m.z, note_dx: m.note_dx }
 }
 
-/// A beat of drum hits on a five-line staff: filled heads for drums, crosses for cymbals and hi-hat,
-/// short ledger lines above or below the staff.
-fn draw_drums(p: &mut Vec<Prim>, beat: &Beat, nx: f32, st: f32, gap: f32, m: &M) {
-    let half = gap / 2.0;
-    for n in &beat.notes {
-        let Some(h) = n.drum else { continue };
-        let line = h.staff_line as i32;
-        let yy = st + line as f32 * half;
-        // Ledger lines for positions outside the five lines (0 = top line, 8 = bottom line).
-        let ledger = |p: &mut Vec<Prim>, l: i32| {
-            let ly = st + l as f32 * half;
-            p.push(Prim::Line { x1: nx - 6.5 * m.z, y1: ly, x2: nx + 6.5 * m.z, y2: ly, width: 1.0, role: Role::Staff, dashed: false });
-        };
-        let mut l = -2;
-        while l >= line {
-            ledger(p, l);
-            l -= 2;
-        }
-        let mut l = 10;
-        while l <= line {
-            ledger(p, l);
-            l += 2;
-        }
-        // A space wide and a little more, as engraved heads are (1.18 spaces in Bravura).
-        p.push(Prim::Notehead { x: nx, y: yy, w: gap * 1.25, cross: h.cross, role: Role::Ink });
+/// Standard notation for drums and for instruments that are not fretted (keys, voice, winds,
+/// strings): treble clef from about G3 up, bass clef below. Fretted tracks keep their tab.
+fn staff_clef(t: &gp_format::Track) -> Option<Clef> {
+    if t.percussion {
+        return Some(Clef::Percussion);
     }
+    let fretted = matches!(t.program, 24..=39 | 104..=107) && !t.tuning.is_empty();
+    if fretted {
+        return None;
+    }
+    let mut pitches: Vec<u8> = t.bars.iter().flat_map(|b| &b.voices).flat_map(|v| &v.beats).flat_map(|b| &b.notes).filter_map(|n| t.pitch(n)).collect();
+    if pitches.is_empty() {
+        return if t.tuning.is_empty() { Some(Clef::Treble) } else { None };
+    }
+    let mid = pitches.len() / 2;
+    let median = *pitches.select_nth_unstable(mid).1;
+    Some(if median >= 55 { Clef::Treble } else { Clef::Bass })
 }
 
 fn push_run(_systems: &mut [System], p: &mut Vec<Prim>, _si: usize, run: (usize, f32, f32), kind: usize, row: f32, m: &M) {

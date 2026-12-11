@@ -757,6 +757,11 @@ RustBuffer uniffi_stringhub_ffi_fn_func_format_clock(double seconds, int8_t alwa
 RustBuffer uniffi_stringhub_ffi_fn_func_format_video_time(double seconds, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_FUNC_IMPORT_PRACTICE_PACK
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_FUNC_IMPORT_PRACTICE_PACK
+RustBuffer uniffi_stringhub_ffi_fn_func_import_practice_pack(RustBuffer folder, RustBuffer root, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_FUNC_LIST_OUTPUTS
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_FN_FUNC_LIST_OUTPUTS
 RustBuffer uniffi_stringhub_ffi_fn_func_list_outputs(RustCallStatus *_Nonnull out_status
@@ -1093,6 +1098,12 @@ uint16_t uniffi_stringhub_ffi_checksum_func_format_clock(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_FUNC_FORMAT_VIDEO_TIME
 #define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_FUNC_FORMAT_VIDEO_TIME
 uint16_t uniffi_stringhub_ffi_checksum_func_format_video_time(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_FUNC_IMPORT_PRACTICE_PACK
+#define UNIFFI_FFIDEF_UNIFFI_STRINGHUB_FFI_CHECKSUM_FUNC_IMPORT_PRACTICE_PACK
+uint16_t uniffi_stringhub_ffi_checksum_func_import_practice_pack(void
     
 );
 #endif

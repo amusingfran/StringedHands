@@ -10,6 +10,8 @@ pub enum Role {
     Muted,
     /// `--notation-line`: strings, staff lines, ordinary bar lines.
     Staff,
+    /// A track's colour in a multitrack score (0…7), mapped to the theme's hues.
+    Accent(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +24,8 @@ pub enum Prim {
     Circle { x: f32, y: f32, r: f32, role: Role },
     /// An engraved notehead centred on (x, y), `w` wide: a filled oval tilted up to the right,
     /// or an X when `cross`.
-    Notehead { x: f32, y: f32, w: f32, cross: bool, role: Role },
+    /// `open`: a hollow head (half and whole notes).
+    Notehead { x: f32, y: f32, w: f32, cross: bool, open: bool, role: Role },
     /// Cubic Bézier, stroked.
     Curve { x1: f32, y1: f32, cx1: f32, cy1: f32, cx2: f32, cy2: f32, x2: f32, y2: f32, width: f32, role: Role },
     /// Text centred vertically on `y`. `knockout`: paint a canvas-coloured box under it (cuts the string line).

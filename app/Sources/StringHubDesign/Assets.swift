@@ -14,6 +14,25 @@ enum AssetFolder {
     }
 }
 
+// MARK: - Theme art
+
+/// Pictures a theme draws with (Dial-up 2003: a sparkle tile, a construction sign, a chrome guitar).
+/// Made for String Hub with an image model; they ship in Resources/Themes/<theme>/.
+public enum ThemeArt {
+    nonisolated(unsafe) private static var cache: [String: NSImage] = [:]
+    private static let lock = NSLock()
+
+    public static func image(_ theme: String, _ name: String) -> NSImage? {
+        let key = "\(theme)/\(name)"
+        lock.lock(); defer { lock.unlock() }
+        if let i = cache[key] { return i }
+        guard let dir = AssetFolder.url("Themes"),
+              let img = NSImage(contentsOf: dir.appendingPathComponent(theme).appendingPathComponent(name + ".png")) else { return nil }
+        cache[key] = img
+        return img
+    }
+}
+
 // MARK: - Fonts (DESIGN v3 §3)
 
 /// Space Grotesk (display, telemetry, fret numbers) and Geist (interface), registered for this process
@@ -54,6 +73,22 @@ public enum HubFonts {
     }
 
     nonisolated(unsafe) private static var cache: [String: NSFont] = [:]
+
+    /// Dial-up 2003: Comic Sans MS for headings, Verdana (a touch smaller, it runs wide) for the rest.
+    /// Both ship with macOS; without them the usual faces stay.
+    public static func retro(display: Bool, size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let family = display ? "Comic Sans MS" : "Verdana"
+        let s = display ? size : (size * 0.92).rounded()
+        let key = "retro|\(family)|\(s)|\(weight.rawValue)"
+        lock.lock()
+        if let f = cache[key] { lock.unlock(); return f }
+        lock.unlock()
+        let bold = weight.rawValue >= NSFont.Weight.semibold.rawValue
+        let font = NSFontManager.shared.font(withFamily: family, traits: bold ? .boldFontMask : [], weight: bold ? 9 : 5, size: s)
+            ?? nsFont(display ? HubFonts.display : HubFonts.ui, size: size, weight: weight)
+        lock.lock(); cache[key] = font; lock.unlock()
+        return font
+    }
 
     /// A font of `family` at the given variable weight (400…700) with tabular figures.
     public static func nsFont(_ family: String, size: CGFloat, weight: NSFont.Weight) -> NSFont {

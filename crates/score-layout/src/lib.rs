@@ -2,6 +2,7 @@
 
 pub mod cursor;
 pub mod display;
+mod engrave;
 pub mod layout;
 
 pub use cursor::{cursor_at, Cursor};

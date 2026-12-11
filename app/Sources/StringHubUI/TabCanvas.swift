@@ -95,8 +95,13 @@ final class TabDocumentView: NSView {
         case .ink: Tokens.inkPrimary.nsColor
         case .muted: Tokens.inkMuted.nsColor
         case .staff: Tokens.notationLine.nsColor.withAlphaComponent(lineOpacity)
+        // A track's colour in a multitrack score: the theme's section hues, all AA on the canvas.
+        case .accent(let i): Self.trackHues[Int(i) % Self.trackHues.count].nsColor
         }
     }
+
+    static let trackHues: [Token] = [Tokens.hueToday, Tokens.hueRoutines, Tokens.hueTabs, Tokens.hueMethods,
+                                     Tokens.hueVideos, Tokens.hueStats, Tokens.accentSignal, Tokens.statusWarn]
 
     private func ctLine(_ text: String, size: CGFloat, bold: Bool, role: Role, glyph: Bool = false) -> CTLine {
         let key = "\(glyph)|\(bold)|\(size)|\(role)|\(text)"
@@ -141,7 +146,7 @@ final class TabDocumentView: NSView {
         case let .rect(x, y, w, h, role):
             ctx.setFillColor(color(role).cgColor)
             ctx.fill(CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h)))
-        case let .notehead(x, y, w, cross, role):
+        case let .notehead(x, y, w, cross, open, role):
             let c = CGPoint(x: CGFloat(x), y: CGFloat(y)), w = CGFloat(w)
             ctx.saveGState()
             if cross {
@@ -155,8 +160,15 @@ final class TabDocumentView: NSView {
                 // Tilted up to the right (y grows downward here).
                 ctx.translateBy(x: c.x, y: c.y)
                 ctx.rotate(by: -20 * .pi / 180)
-                ctx.setFillColor(color(role).cgColor)
-                ctx.fillEllipse(in: CGRect(x: -w / 2, y: -w * 0.34, width: w, height: w * 0.68))
+                if open {
+                    // Hollow head (half and whole notes): a ring, thicker at the sides.
+                    ctx.setStrokeColor(color(role).cgColor)
+                    ctx.setLineWidth(w * 0.12)
+                    ctx.strokeEllipse(in: CGRect(x: -w * 0.44, y: -w * 0.28, width: w * 0.88, height: w * 0.56))
+                } else {
+                    ctx.setFillColor(color(role).cgColor)
+                    ctx.fillEllipse(in: CGRect(x: -w / 2, y: -w * 0.34, width: w, height: w * 0.68))
+                }
             }
             ctx.restoreGState()
         case let .circle(x, y, r, role):

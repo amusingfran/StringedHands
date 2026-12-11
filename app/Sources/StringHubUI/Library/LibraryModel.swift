@@ -400,6 +400,30 @@ public final class LibraryModel {
         if p.runModal() == .OK { addFiles(p.urls, into: folder) }
     }
 
+    /// Import a practice pack: a folder of routines (and their tabs, playlists, notes) someone put together.
+    public func presentPackPanel() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.prompt = "Import pack"
+        p.message = "Choose a practice pack folder (it has Routines, and maybe Tabs, Playlists or Notes). Its files go into their own folders named after the pack; nothing you have is replaced."
+        guard p.runModal() == .OK, let url = p.url else { return }
+        do {
+            let r = try importPracticePack(folder: url.path, root: root.path)
+            refreshNow()
+            var msg = "Imported “\(r.title)”: \(r.copied.count) files"
+            if !r.skipped.isEmpty { msg += ", \(r.skipped.count) already there (kept yours)" }
+            msg += "."
+            if !r.missing.isEmpty {
+                let names = r.missing.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
+                msg += " It also uses \(names)\(r.missing.count > 3 ? " and \(r.missing.count - 3) more" : ""), which you need to add yourself."
+            }
+            session.message = msg
+        } catch {
+            session.message = "Could not import the pack: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: Folders
 
     /// A new folder `name` inside `dir` (relative to the data folder). Nil if the name is empty or taken.

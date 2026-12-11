@@ -37,12 +37,17 @@ struct TrackRow: View {
     var body: some View {
         let selected = store.selectedTrack == index
         let shown = store.shownTracks.contains(index)
+        // In a multitrack score the eye wears the staff's colour.
+        let hue: Color = {
+            guard store.shownTracks.count > 1, let k = store.shownTracks.firstIndex(of: index) else { return Tokens.hueTabs.color }
+            return TabDocumentView.trackHues[k % TabDocumentView.trackHues.count].color
+        }()
         let silenced = store.isSilenced(index)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
                 Button { store.toggleShown(index) } label: {
                     HubIcon("eye", size: 14, filled: shown)
-                        .foregroundStyle(shown ? Tokens.hueTabs.color : Tokens.inkMuted.color.opacity(0.6))
+                        .foregroundStyle(shown ? hue : Tokens.inkMuted.color.opacity(0.6))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }

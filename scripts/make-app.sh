@@ -15,6 +15,9 @@ APP="$ROOT/dist.nosync/StringHub.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp app/.build/release/StringHub "$APP/Contents/MacOS/StringHub"
+# The MCP server (Settings › Assistant): a separate small program next to the app.
+cargo build -q --release -p stringhub-mcp
+cp target/release/stringhub-mcp "$APP/Contents/MacOS/stringhub-mcp"
 cp app/Resources/Info.plist "$APP/Contents/Info.plist"
 # Icon (built from icon/*.png), the two icon variants shown in the Dock
 # according to the finish, and the PDF guide.
@@ -35,6 +38,9 @@ done
 # Phosphor icons (MIT): SVG templates tinted by the UI.
 mkdir -p "$APP/Contents/Resources/Icons"
 cp assets/icons/*.svg assets/icons/*LICENSE* "$APP/Contents/Resources/Icons/"
+# Theme art (Dial-up 2003), one folder per theme.
+mkdir -p "$APP/Contents/Resources/Themes"
+cp -R assets/themes/. "$APP/Contents/Resources/Themes/"
 # Copied files can carry Finder/iCloud extended attributes, which codesign refuses. Inside
 # ~/Documents the file provider can put FinderInfo back on the bundle right after it is cleared,
 # so clear and sign again a few times before giving up.

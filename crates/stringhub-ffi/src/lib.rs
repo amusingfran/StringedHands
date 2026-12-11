@@ -59,7 +59,7 @@ pub enum ViewKind { Tab, TabRhythm }
 pub enum LayoutMode { Page, Line }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum Role { Ink, Muted, Staff }
+pub enum Role { Ink, Muted, Staff, Accent { index: u8 } }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Anchor { Center, Left, Right }
@@ -69,7 +69,7 @@ pub enum Prim {
     Line { x1: f32, y1: f32, x2: f32, y2: f32, width: f32, role: Role, dashed: bool },
     Rect { x: f32, y: f32, w: f32, h: f32, role: Role },
     Circle { x: f32, y: f32, r: f32, role: Role },
-    Notehead { x: f32, y: f32, w: f32, cross: bool, role: Role },
+    Notehead { x: f32, y: f32, w: f32, cross: bool, open: bool, role: Role },
     Curve { x1: f32, y1: f32, cx1: f32, cy1: f32, cx2: f32, cy2: f32, x2: f32, y2: f32, width: f32, role: Role },
     Text { x: f32, y: f32, text: String, size: f32, bold: bool, anchor: Anchor, role: Role, knockout: bool },
     Glyph { x: f32, y: f32, smufl: u32, fallback: u32, size: f32, role: Role },
@@ -123,7 +123,7 @@ pub struct TabDocument {
 }
 
 fn role(r: sl::Role) -> Role {
-    match r { sl::Role::Ink => Role::Ink, sl::Role::Muted => Role::Muted, sl::Role::Staff => Role::Staff }
+    match r { sl::Role::Ink => Role::Ink, sl::Role::Muted => Role::Muted, sl::Role::Staff => Role::Staff, sl::Role::Accent(i) => Role::Accent { index: i } }
 }
 
 fn prim(p: &sl::Prim) -> Prim {
@@ -131,7 +131,7 @@ fn prim(p: &sl::Prim) -> Prim {
         sl::Prim::Line { x1, y1, x2, y2, width, role: r, dashed } => Prim::Line { x1, y1, x2, y2, width, role: role(r), dashed },
         sl::Prim::Rect { x, y, w, h, role: r } => Prim::Rect { x, y, w, h, role: role(r) },
         sl::Prim::Circle { x, y, r: rad, role: r } => Prim::Circle { x, y, r: rad, role: role(r) },
-        sl::Prim::Notehead { x, y, w, cross, role: r } => Prim::Notehead { x, y, w, cross, role: role(r) },
+        sl::Prim::Notehead { x, y, w, cross, open, role: r } => Prim::Notehead { x, y, w, cross, open, role: role(r) },
         sl::Prim::Curve { x1, y1, cx1, cy1, cx2, cy2, x2, y2, width, role: r } => Prim::Curve { x1, y1, cx1, cy1, cx2, cy2, x2, y2, width, role: role(r) },
         sl::Prim::Text { x, y, text, size, bold, anchor, role: r, knockout } => Prim::Text {
             x, y, text, size, bold,

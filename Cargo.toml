@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["vendor/metronome-core", "vendor/metronome-engine", "crates/gp-format", "crates/tab-timing", "crates/audio-engine", "crates/tabctl", "crates/score-layout", "crates/stringhub-ffi", "crates/session", "crates/journal", "crates/library"]
+members = ["vendor/metronome-core", "vendor/metronome-engine", "crates/gp-format", "crates/tab-timing", "crates/audio-engine", "crates/tabctl", "crates/score-layout", "crates/stringhub-ffi", "crates/session", "crates/journal", "crates/library", "crates/stringhub-mcp"]
 
 [workspace.package]
 version = "0.1.0"

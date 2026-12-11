@@ -10,6 +10,9 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ThemePreferences.shared.apply(ThemePreferences.shared.choice, persist: false)
+        // Dial-up 2003's hit counter: every launch is a visit.
+        let d = UserDefaults.standard
+        d.set(d.integer(forKey: "visits") + 1, forKey: "visits")
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -129,6 +132,7 @@ struct HubCommands: Commands {
             Button("Search…") { library.showSearch = true }.keyboardShortcut("k")
             Button("Home") { library.show(.today) }.keyboardShortcut("0", modifiers: [.command, .shift])
             Button("Methods Shelf") { library.show(.shelf) }
+            Button("Import Practice Pack…") { library.presentPackPanel() }
             Divider()
             Button("Mark Exercise…") { library.showMarkExercise = true }
                 .keyboardShortcut("b")

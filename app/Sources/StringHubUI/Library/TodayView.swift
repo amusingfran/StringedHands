@@ -27,6 +27,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if dialUp { DialUpBanner() }
                 masthead
                 if libraryIsEmpty { welcomeCard }
                 metricsStrip
@@ -44,15 +45,19 @@ struct HomeView: View {
                 sectionTitle("Toolbox")
                 toolsGrid
                 remindersCard
+                if dialUp { DialUpFooter() }
             }
             .frame(maxWidth: 1180, alignment: .leading)
             .padding(.horizontal, 24)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
         }
-        .background(Tokens.surfaceCanvas.color)
+        .background { if dialUp { DialUpTile() } else { Tokens.surfaceCanvas.color } }
         .task(id: "\(s.journalVersion)-\(lib.version)-\(s.dataFolder.path)-\(lib.todayRoutine ?? "")") { load() }
     }
+
+    /// The Dial-up 2003 finish dresses Home as a 2003 homepage.
+    private var dialUp: Bool { StudioTheme.dialUpActive }
 
     private var libraryIsEmpty: Bool {
         lib.list(.tab).isEmpty && lib.list(.method).isEmpty && lib.list(.video).isEmpty

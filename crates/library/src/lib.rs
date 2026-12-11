@@ -7,6 +7,7 @@
 pub mod calibre;
 pub mod epub;
 pub mod files;
+pub mod packs;
 pub mod techniques;
 
 use std::collections::{BTreeMap, HashMap};

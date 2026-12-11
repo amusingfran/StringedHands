@@ -15,6 +15,7 @@ public struct SettingsView: View {
             DisplaySettings().tabItem { Label("Display", systemImage: "eye") }
             LibrarySettings().tabItem { Label("Library", systemImage: "books.vertical") }
             ControlsSettings().tabItem { Label("Controls", systemImage: "keyboard") }
+            AssistantSettings().tabItem { Label("Assistant", systemImage: "sparkles") }
         }
         .frame(width: 600)
         .font(.hub(TypeScale.small))
@@ -371,5 +372,71 @@ private struct ControlsSettings: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         capturing = nil
+    }
+}
+
+/// Connect an AI assistant (Claude Desktop, Claude Code, any MCP client) to the data folder through
+/// the bundled `stringhub-mcp`. String Hub never talks to the assistant itself: this only shows how.
+private struct AssistantSettings: View {
+    @Environment(SessionStore.self) private var s
+    @State private var copied: String?
+
+    private var server: String {
+        Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/stringhub-mcp").path
+    }
+
+    private var desktopJSON: String {
+        """
+        {
+          "mcpServers": {
+            "stringhub": {
+              "command": "\(server)",
+              "args": ["--data", "\(s.dataFolder.path)"]
+            }
+          }
+        }
+        """
+    }
+
+    private var claudeCode: String { "claude mcp add stringhub -- \"\(server)\" --data \"\(s.dataFolder.path)\"" }
+
+    var body: some View {
+        Form {
+            Section {
+                Text("An assistant that supports MCP can read your routines, journal and library, and write new routines when you ask. It runs on your Mac and only touches your data folder; it never deletes or replaces your files.")
+                    .foregroundStyle(Tokens.inkMuted.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !FileManager.default.isExecutableFile(atPath: server) {
+                    Text("The server is not in this copy of String Hub (it is added by scripts/make-app.sh).")
+                        .foregroundStyle(Tokens.statusWarn.color)
+                }
+            }
+            Section("Claude Desktop") {
+                Text("Settings › Developer › Edit Config, then add:").foregroundStyle(Tokens.inkMuted.color)
+                snippet(desktopJSON, id: "desktop")
+            }
+            Section("Claude Code") {
+                snippet(claudeCode, id: "code")
+            }
+            Section {
+                Text("Try: “Look at what I practised this month and make me a 45-minute routine for the weak spots.”")
+                    .foregroundStyle(Tokens.inkMuted.color)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func snippet(_ text: String, id: String) -> some View {
+        HStack(alignment: .top) {
+            Text(text)
+                .font(.system(size: 11, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(copied == id ? "Copied" : "Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                copied = id
+            }
+        }
     }
 }

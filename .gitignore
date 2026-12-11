@@ -25,6 +25,7 @@ build/
 /DESIGN.md
 /.claude/
 /docs/briefs/
+/docs/launch/
 /docs/handoff/
 /docs/reference/*.png
 /docs/design/themes/*
