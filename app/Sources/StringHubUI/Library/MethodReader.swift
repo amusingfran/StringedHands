@@ -63,7 +63,7 @@ struct MethodReader: View {
             if kind == .epub {
                 EPUBReader(path: path, section: page)
             } else if kind == .other {
-                ReaderMessage(symbol: "book", title: "String Hub cannot read \(URL(fileURLWithPath: path).pathExtension.uppercased()) books.",
+                ReaderMessage(symbol: "book", title: "Stringed Hands cannot read \(URL(fileURLWithPath: path).pathExtension.uppercased()) books.",
                               detail: "In Calibre, select the book and use Convert books › EPUB. The new format shows up here after the next rescan.")
             } else if failed {
                 Text("This PDF could not be opened. Check that it is not damaged or password-protected.")

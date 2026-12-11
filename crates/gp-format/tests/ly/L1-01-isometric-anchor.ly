@@ -3,7 +3,7 @@
 \header {
   title = "Isometric anchor"
   subtitle = "Level 1 · fretting-hand independence"
-  composer = "String Hub method"
+  composer = "Stringed Hands method"
 }
 
 ejUno = {

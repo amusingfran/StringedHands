@@ -372,6 +372,9 @@ struct HomeView: View {
             toolTile(title: "Fretboard trainer", detail: "Find the notes", symbol: "grid", hue: Tokens.hueStats) {
                 lib.show(.fretboard)
             }
+            toolTile(title: "Chords & scales", detail: "Shapes, modes, piano", symbol: "music.note.list", hue: Tokens.hueVideos) {
+                lib.show(.theory)
+            }
             toolTile(title: "Recorder", detail: count(s.takes.count, "take"), symbol: "record.circle", hue: Tokens.statusDanger) {
                 s.requestedTool = "recorder"
             }

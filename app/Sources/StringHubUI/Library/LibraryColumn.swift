@@ -184,6 +184,20 @@ struct LibraryColumn: View {
                     .listRowBackground(Color.clear)
 
                     SidebarNavRow(
+                        title: "Chords & scales",
+                        symbol: "music.note.list",
+                        hue: Tokens.hueVideos,
+                        badge: nil,
+                        isSelected: lib.main == .theory
+                    ) {
+                        lib.split = nil
+                        lib.show(.theory)
+                    }
+                    .listRowInsets(EdgeInsets(top: 1, leading: 4, bottom: 1, trailing: 4))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+
+                    SidebarNavRow(
                         title: "Tuner",
                         symbol: "tuningfork",
                         hue: Tokens.hueMethods,

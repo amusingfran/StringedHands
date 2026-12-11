@@ -3,8 +3,8 @@ import MetronomeKit
 import StringHubDesign
 import SwiftUI
 
-/// Polymeter as a String Hub module: the instrument face (display, tempo panel, layer bank and
-/// section tape) drawn with String Hub's tokens. The window chrome, guide, icon and settings of the
+/// Polymeter as a Stringed Hands module: the instrument face (display, tempo panel, layer bank and
+/// section tape) drawn with Stringed Hands's tokens. The window chrome, guide, icon and settings of the
 /// standalone app stay in Polymeter.
 public struct PolymeterModule: View {
     @Environment(MetronomeStore.self) private var store
@@ -61,7 +61,7 @@ struct InstrumentFace: View {
 }
 
 extension Finish {
-    /// String Hub v3 finish: harmonious studio surfaces, dark sunken oscilloscope glass,
+    /// Stringed Hands v3 finish: harmonious studio surfaces, dark sunken oscilloscope glass,
     /// Cobalt/Cyan signal accent and vibrant multi-layer rhythm lamps.
     static func hub(dark: Bool) -> Finish {
         func c(_ t: Token) -> Color { let v = t.resolved(dark: dark); return Color(.sRGB, red: v.r, green: v.g, blue: v.b, opacity: v.a) }

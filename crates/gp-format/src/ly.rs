@@ -1,4 +1,4 @@
-//! LilyPond → `Song`, for the "String Hub LilyPond Guitar Subset v1" (METHOD.md §2.1).
+//! LilyPond → `Song`, for the "Stringed Hands LilyPond Guitar Subset v1" (METHOD.md §2.1).
 //!
 //! No Scheme interpreter: the subset is deterministic. Top-level variables are expanded; inside
 //! `\score` the `TabStaff` music is read once (else the first `Staff`, else the first music), so a
@@ -1287,7 +1287,7 @@ mod tests {
         let src = r#"
 \version "2.24.0"
 % autor: agente
-\header { title = "Isometric anchor" composer = "String Hub" }
+\header { title = "Isometric anchor" composer = "Stringed Hands" }
 ejUno = {
   \time 4/4 \key e \minor \tempo 4 = 80
   e,8\6 g,\6 a,\5 b,\5 d\4 e\4 g\3 a\3 |
@@ -1303,7 +1303,7 @@ ejUno = {
 "#;
         let s = parse(src.as_bytes()).unwrap();
         assert_eq!(s.meta.title, "Isometric anchor");
-        assert_eq!(s.meta.artist, "String Hub");
+        assert_eq!(s.meta.artist, "Stringed Hands");
         assert_eq!(s.tracks.len(), 1);
         assert_eq!(s.master_bars.len(), 2);
         assert_eq!(s.tempos[0].bpm, 80.0);

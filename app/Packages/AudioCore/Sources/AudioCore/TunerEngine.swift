@@ -402,7 +402,7 @@ public final class TunerEngine {
         reconfigure()
     }
 
-    // MARK: Recording (String Hub)
+    // MARK: Recording (Stringed Hands)
 
     /// True while the input is being written to a file.
     public private(set) var isRecording = false

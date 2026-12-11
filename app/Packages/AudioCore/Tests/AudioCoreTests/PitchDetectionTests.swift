@@ -150,3 +150,32 @@ private let pluckCases: [(String, Int, Double)] = [
         #expect(e != nil && abs(e!) < 50, "octave/pitch error in \(url.lastPathComponent)")
     }
 }
+
+/// The G string with other open strings ringing along (and some 60 Hz hum) used to read as the
+/// detector's floor, 57.7 Hz in standard tuning: the NSDF's last lobe, cut off by the search limit
+/// while still rising, counted as a peak. Seeded mixes; before the fix about 1 in 90 failed.
+@Test func openStringMixesNeverReadAsTheFloor() {
+    let n = 4096
+    let floor = 82.41 * 0.7
+    let det = MPMPitchDetector(minFrequency: floor)
+    var rng = SplitMix64(state: 2026)
+    let strings = [40, 45, 50, 55, 59, 64].map { NoteMapper.frequency(midi: $0) }
+    var floorReads = 0
+    for trial in 0..<600 {
+        var sig = [Float](repeating: 0, count: n)
+        for (i, f) in strings.enumerated() {
+            let a: Float = i == 3 ? .random(in: 0.02...0.3, using: &rng) : (Bool.random(using: &rng) ? .random(in: 0...0.3, using: &rng) : 0)
+            guard a > 0 else { continue }
+            let s = Bool.random(using: &rng) ? SignalGenerator.sawtooth(f, count: n)
+                : SignalGenerator.sine(f, count: n, phase: .random(in: 0...6, using: &rng))
+            for k in 0..<n { sig[k] += a * s[k] }
+        }
+        let hum = Float.random(in: 0...0.2, using: &rng)
+        for k in 0..<n { sig[k] += hum * Float(sin(2 * .pi * 60 * Double(k) / sr)) }
+        sig = SignalGenerator.addNoise(sig, db: -45, seed: UInt64(trial + 1))
+        if let e = sig.withUnsafeBufferPointer({ det.detect($0, sampleRate: sr) }), abs(e.frequency - floor) < 0.5 {
+            floorReads += 1
+        }
+    }
+    #expect(floorReads == 0)
+}

@@ -1,4 +1,4 @@
-//! String Hub's own song model. Format-independent.
+//! Stringed Hands's own song model. Format-independent.
 
 /// Ticks per quarter note.
 pub const TPQ: u32 = 960;

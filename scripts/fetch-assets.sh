@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the open sound and font assets String Hub uses, and verify them.
+# Download the open sound and font assets Stringed Hands uses, and verify them.
 #   GeneralUser GS 2.0.3 (S. Christian Collins, free license, see GeneralUser-GS-LICENSE.txt): "Realista"
 #   TimGM6mb (Tim Brechbill, GPL-2, copy shipped by the pretty_midi project): "Ligero"
 #   Bravura (Steinberg, SIL OFL 1.1, see assets/fonts/Bravura-OFL.txt): SMuFL music glyphs

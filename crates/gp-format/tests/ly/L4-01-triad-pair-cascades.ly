@@ -1,6 +1,6 @@
 \version "2.24.0"
 % autor: agente
-\header { title = "Triad pair cascades" composer = "String Hub method" }
+\header { title = "Triad pair cascades" composer = "Stringed Hands method" }
 
 cascades = {
   \time 4/4 \key d \major \tempo 4 = 90

@@ -1,4 +1,4 @@
-//! String Hub's audio output: one stream, sources mixed in a real-time `Transport`.
+//! Stringed Hands's audio output: one stream, sources mixed in a real-time `Transport`.
 
 pub mod engine;
 pub mod instrument;

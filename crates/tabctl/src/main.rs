@@ -1,4 +1,4 @@
-//! tabctl — inspect, print and play Guitar Pro files with String Hub's engine.
+//! tabctl — inspect, print and play Guitar Pro files with Stringed Hands's engine.
 //!
 //!   tabctl info <file>
 //!   tabctl dump <file> [--track N] [--bars A-B] [--width W]

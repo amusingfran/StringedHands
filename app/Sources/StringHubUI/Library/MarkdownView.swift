@@ -150,7 +150,7 @@ enum MarkdownParser {
     }
 }
 
-/// A Markdown file of the practice folder, read inside String Hub. Links to tabs, methods, videos,
+/// A Markdown file of the practice folder, read inside Stringed Hands. Links to tabs, methods, videos,
 /// routines and other notes open in the app; web links open in the browser.
 struct MarkdownPage: View {
     @Environment(LibraryModel.self) private var lib

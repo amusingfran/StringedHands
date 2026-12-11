@@ -17,7 +17,7 @@ enum AssetFolder {
 // MARK: - Theme art
 
 /// Pictures a theme draws with (Dial-up 2003: a sparkle tile, a construction sign, a chrome guitar).
-/// Made for String Hub with an image model; they ship in Resources/Themes/<theme>/.
+/// Made for Stringed Hands with an image model; they ship in Resources/Themes/<theme>/.
 public enum ThemeArt {
     nonisolated(unsafe) private static var cache: [String: NSImage] = [:]
     private static let lock = NSLock()

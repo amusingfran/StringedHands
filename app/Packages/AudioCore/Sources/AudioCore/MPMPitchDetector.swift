@@ -124,6 +124,10 @@ public final class MPMPitchDetector: PitchDetector, @unchecked Sendable {
                 if nsdf[pos] > nsdf[best] { best = pos }
                 pos += 1
             }
+            // A lobe cut off by the search limit while still rising has no real maximum: its
+            // "peak" is just the limit, which read as a note at minFrequency (57.7 Hz in standard
+            // tuning) and won over a weak G string. Skip it.
+            if best >= maxLag - 1 { break }
             if best >= minLag && best < maxLag {
                 peakIdx[count] = best; peakVal[count] = nsdf[best]; count += 1
             }

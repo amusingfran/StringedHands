@@ -25,6 +25,24 @@ import Foundation
         #expect(abs(1200 * log2(s.targetFrequencies[0] / 82.41) - 50) < 0.1)
     }
 
+    @Test func autoIgnoresReadingsFarFromEveryString() {
+        var s = TunerSession()
+        s.mode = .preset
+        let g3 = NoteMapper.frequency(midi: 55)
+        s.update(frequency: g3 * 1.003, now: 0)
+        #expect(s.detectedString == 3)
+        // A glitch at the detector floor (57.7 Hz) keeps the G reading instead of showing E at −617.
+        s.update(frequency: 57.7, now: 0.05)
+        #expect(s.detectedString == 3 && abs((s.cents ?? 99) - 5.2) < 1)
+        // Past the hold time it clears instead.
+        s.update(frequency: 57.7, now: 5)
+        #expect(s.cents == nil)
+        // A locked string still shows a far reading.
+        s.lockedString = 0
+        s.update(frequency: 57.7, now: 6)
+        #expect(s.detectedString == 0 && (s.cents ?? 0) < -600)
+    }
+
     @Test func perStringOffsets() {
         var s = TunerSession()
         s.stringOffsets = [0, 2, 0, 0, 0, -1]

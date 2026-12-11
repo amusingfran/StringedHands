@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package dist.nosync/StringHub.app (from make-app.sh) as a disk image: the app, a shortcut to
+# Package "dist.nosync/Stringed Hands.app" (from make-app.sh) as a disk image: the app, a shortcut to
 # /Applications to drag it onto, and a note on opening an app that is not notarized.
 #   scripts/make-dmg.sh            builds the app first
 #   scripts/make-dmg.sh --no-build packages the app already built
@@ -12,29 +12,29 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 [ "${1:-}" = "--no-build" ] || ./scripts/make-app.sh
-APP="$ROOT/dist.nosync/StringHub.app"
+APP="$ROOT/dist.nosync/Stringed Hands.app"
 [ -d "$APP" ] || { echo "No app at $APP: run scripts/make-app.sh first." >&2; exit 1; }
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
-DMG="$ROOT/dist.nosync/StringHub-$VERSION.dmg"
+DMG="$ROOT/dist.nosync/StringedHands-$VERSION.dmg"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-cp -R "$APP" "$STAGE/String Hub.app"
+cp -R "$APP" "$STAGE/Stringed Hands.app"
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read me first.txt" <<'TXT'
-String Hub
+Stringed Hands
 
-1. Drag "String Hub" onto the Applications folder.
+1. Drag "Stringed Hands" onto the Applications folder.
 2. Open it from Applications. macOS says it cannot check the app for malicious software,
    because it is not notarized by Apple (that costs a paid developer account).
 3. Open System Settings › Privacy & Security, scroll down and click "Open Anyway" next to
-   String Hub, then confirm. You only do this once.
+   Stringed Hands, then confirm. You only do this once.
 
-On first launch String Hub downloads its instrument sounds (about 38 MB).
+On first launch Stringed Hands downloads its instrument sounds (about 38 MB).
 Your practice data stays in plain files on your Mac. No account, no subscription.
 TXT
 
 rm -f "$DMG"
-hdiutil create -quiet -volname "String Hub $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+hdiutil create -quiet -volname "Stringed Hands $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 echo "Built $DMG ($(du -h "$DMG" | cut -f1))"

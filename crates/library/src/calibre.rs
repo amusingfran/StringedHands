@@ -1,6 +1,6 @@
 //! A Calibre library as a read-only source of methods. Only `metadata.db` is read, opened
 //! immutable (no lock, no journal), and nothing is ever written under the Calibre folder: tags the
-//! user adds in String Hub go to the data folder's `Tags.md`, exercises to `Methods/Calibre/`.
+//! user adds in Stringed Hands go to the data folder's `Tags.md`, exercises to `Methods/Calibre/`.
 
 use std::path::Path;
 
@@ -11,7 +11,7 @@ use crate::Result;
 /// Tags that mark a Calibre book as practice material when the user has not chosen any.
 pub const DEFAULT_TAGS: &[&str] = &["Guitarra", "Guitar", "Partituras", "Sheet music", "Teoría musical", "Music theory", "Música", "Music"];
 
-/// Formats String Hub can show, best first. AZW3 is listed so the book is found, but it cannot be read.
+/// Formats Stringed Hands can show, best first. AZW3 is listed so the book is found, but it cannot be read.
 pub const FORMATS: &[&str] = &["PDF", "EPUB", "AZW3"];
 
 #[derive(Debug, Clone, PartialEq)]

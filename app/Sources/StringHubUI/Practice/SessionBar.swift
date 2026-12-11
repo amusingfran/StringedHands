@@ -164,6 +164,8 @@ struct SessionToolbar: ViewModifier {
                     }
                 }
             }
+            .overlay(alignment: .topTrailing) { toolCard }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: tool)
             .sheet(isPresented: Binding(get: { s.showRoutine }, set: { s.showRoutine = $0 })) { RoutineSheet() }
             .onChange(of: s.requestedTool) { _, t in
                 guard let t else { return }
@@ -203,6 +205,7 @@ struct SessionToolbar: ViewModifier {
         case .video: return Tokens.hueVideos
         case .routine: return Tokens.hueRoutines
         case .stats, .fretboard: return Tokens.hueStats
+        case .theory: return Tokens.hueVideos
         case .metronome, .tuner, .markdown, .audio: return Tokens.hueTools
         case .browse(let sec): return sec.hue
         }
@@ -217,14 +220,35 @@ struct SessionToolbar: ViewModifier {
 
     private func toolButton(_ t: Tool, @ViewBuilder label: () -> some View) -> some View {
         Button { tool = tool == t ? nil : t } label: { label() }
-            .popover(item: Binding(get: { tool == t ? tool : nil }, set: { tool = $0 }), arrowEdge: .bottom) { _ in
-                switch t {
-                case .metronome: MetronomePanel()
-                case .tuner: TunerPanel()
-                case .recorder: RecorderPanel()
-                case .focusApps: EmptyView()
+    }
+
+    /// The metronome, tuner and recorder open as a card inside the window, under the toolbar at the
+    /// right. (A system popover anchored to a button in the window's corner could be cut off.)
+    @ViewBuilder private var toolCard: some View {
+        if let t = tool, t != .focusApps {
+            ZStack(alignment: .topTrailing) {
+                Color.black.opacity(0.001)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tool = nil }
+                    .accessibilityHidden(true)
+                Group {
+                    switch t {
+                    case .metronome: MetronomePanel()
+                    case .tuner: TunerPanel()
+                    case .recorder: RecorderPanel()
+                    case .focusApps: EmptyView()
+                    }
                 }
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Tokens.surfaceFloating.color))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Tokens.borderHairline.color))
+                .shadow(color: .black.opacity(0.22), radius: 24, y: 10)
+                .padding(.top, 8)
+                .padding(.trailing, 14)
+                .onExitCommand { tool = nil }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
             }
+        }
     }
 
     // MARK: Text (zero "Free practice" strings)

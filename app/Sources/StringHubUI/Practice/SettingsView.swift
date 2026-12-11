@@ -174,7 +174,7 @@ private struct PracticeSettings: View {
             } header: {
                 Text("Idle")
             } footer: {
-                Text("Idle means nothing plays (tab, metronome, video, recording) and you don’t touch String Hub. The idle minutes are taken back out of the clock and the journal; any key or click resumes.")
+                Text("Idle means nothing plays (tab, metronome, video, recording) and you don’t touch Stringed Hands. The idle minutes are taken back out of the clock and the journal; any key or click resumes.")
                     .foregroundStyle(Tokens.inkMuted.color)
             }
         }
@@ -215,7 +215,7 @@ private struct LibrarySettings: View {
             } header: {
                 Text("Calibre")
             } footer: {
-                Text("String Hub only reads Calibre: tags you add here go to Tags.md and marked exercises to Methods/Calibre in your data folder. PDF is used when a book has it, then EPUB.")
+                Text("Stringed Hands only reads Calibre: tags you add here go to Tags.md and marked exercises to Methods/Calibre in your data folder. PDF is used when a book has it, then EPUB.")
                     .foregroundStyle(Tokens.inkMuted.color)
             }
         }
@@ -376,7 +376,7 @@ private struct ControlsSettings: View {
 }
 
 /// Connect an AI assistant (Claude Desktop, Claude Code, any MCP client) to the data folder through
-/// the bundled `stringhub-mcp`. String Hub never talks to the assistant itself: this only shows how.
+/// the bundled `stringhub-mcp`. Stringed Hands never talks to the assistant itself: this only shows how.
 private struct AssistantSettings: View {
     @Environment(SessionStore.self) private var s
     @State private var copied: String?
@@ -389,7 +389,7 @@ private struct AssistantSettings: View {
         """
         {
           "mcpServers": {
-            "stringhub": {
+            "stringed-hands": {
               "command": "\(server)",
               "args": ["--data", "\(s.dataFolder.path)"]
             }
@@ -398,7 +398,7 @@ private struct AssistantSettings: View {
         """
     }
 
-    private var claudeCode: String { "claude mcp add stringhub -- \"\(server)\" --data \"\(s.dataFolder.path)\"" }
+    private var claudeCode: String { "claude mcp add stringed-hands -- \"\(server)\" --data \"\(s.dataFolder.path)\"" }
 
     var body: some View {
         Form {
@@ -407,7 +407,7 @@ private struct AssistantSettings: View {
                     .foregroundStyle(Tokens.inkMuted.color)
                     .fixedSize(horizontal: false, vertical: true)
                 if !FileManager.default.isExecutableFile(atPath: server) {
-                    Text("The server is not in this copy of String Hub (it is added by scripts/make-app.sh).")
+                    Text("The server is not in this copy of Stringed Hands (it is added by scripts/make-app.sh).")
                         .foregroundStyle(Tokens.statusWarn.color)
                 }
             }

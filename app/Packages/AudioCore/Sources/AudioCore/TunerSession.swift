@@ -78,7 +78,9 @@ public struct TunerSession: Sendable {
             if let last = lastSignal, now - last < holdSeconds { return }
             clearReading(); return
         }
+        let previousSignal = lastSignal
         lastSignal = now
+        let previousFrequency = frequency
         frequency = f
         let key: Int
         switch mode {
@@ -92,6 +94,15 @@ public struct TunerSession: Sendable {
             let idx = lockedString.flatMap { targets.indices.contains($0) ? $0 : nil }
                 ?? Self.nearestString(frequency: f, targets: targets)
             guard let idx else { clearReading(); return }
+            // In Auto, a reading more than 3½ semitones from every string is a detection glitch
+            // (a sub-harmonic, the detector's floor), not a string to show at −600 cents. Treat it
+            // as silence. A locked string still shows any distance, to tune up from far away.
+            if lockedString == nil, abs(1200 * log2(f / targets[idx])) > 350 {
+                lastSignal = previousSignal
+                frequency = previousFrequency
+                if let last = previousSignal, now - last < holdSeconds { return }
+                clearReading(); return
+            }
             let m = midi(forString: idx)
             noteIndex = ((m % 12) + 12) % 12
             octave = Int((Double(m) / 12).rounded(.down)) - 1

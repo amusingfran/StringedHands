@@ -34,7 +34,7 @@ final class AudioCapture: @unchecked Sendable {
     private let maxChannels = 64
     private let channelPtrs: UnsafeMutablePointer<UnsafeMutablePointer<Float>>
     private var sink: AVAudioSinkNode?
-    // String Hub: recording from the same input (see app/Packages/ORIGIN.md). The sink copies the
+    // Stringed Hands: recording from the same input (see app/Packages/ORIGIN.md). The sink copies the
     // selected channel (or the mono mix) into `recRing` while `recording` is on; `drain` writes it out.
     private let recRing = SPSCRingBuffer(capacity: 1 << 18)
     private let recording = Atomic<Bool>(false)

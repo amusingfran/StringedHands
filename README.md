@@ -1,4 +1,4 @@
-# String Hub
+# Stringed Hands
 
 App nativa de macOS para practicar guitarra sin salir de una sola ventana:
 - tablaturas Guitar Pro sincronizadas con audio o YouTube;
@@ -19,7 +19,7 @@ App nativa de macOS para practicar guitarra sin salir de una sola ventana:
 ./scripts/fetch-assets.sh   # fuentes y SoundFonts para desarrollo (no van en el repositorio)
 ./scripts/build-ffi.sh      # librería Rust y bindings de Swift
 ./scripts/test.sh           # todas las pruebas
-./scripts/install.sh        # construye y copia StringHub.app a /Applications
+./scripts/install.sh        # construye y copia «Stringed Hands.app» a /Applications
 ```
 Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
 
@@ -79,4 +79,4 @@ La app guarda todo en archivos normales dentro de una carpeta que eliges (por de
 | TimGM6mb | GPL-2 | la app lo descarga al primer arranque |
 
 ## Licencia
-El código de String Hub se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan sus propias licencias (tabla de arriba).
+El código de Stringed Hands se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan sus propias licencias (tabla de arriba).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble StringHub.app from the SwiftPM build (no Xcode required) and
+# Assemble "Stringed Hands.app" from the SwiftPM build (no Xcode required) and
 # ad-hoc sign it. For distribution, replace the `-s -` identity with a
 # Developer ID and notarize (needs full Xcode / notarytool).
 set -euo pipefail
@@ -11,7 +11,7 @@ cd "$ROOT"
 (cd app && swift build -c release --product StringHub)
 
 # `.nosync`: iCloud Drive (Desktop & Documents) leaves the folder alone instead of copying builds.
-APP="$ROOT/dist.nosync/StringHub.app"
+APP="$ROOT/dist.nosync/Stringed Hands.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp app/.build/release/StringHub "$APP/Contents/MacOS/StringHub"
@@ -21,7 +21,7 @@ cp target/release/stringhub-mcp "$APP/Contents/MacOS/stringhub-mcp"
 cp app/Resources/Info.plist "$APP/Contents/Info.plist"
 # Icon (built from icon/*.png), the two icon variants shown in the Dock
 # according to the finish, and the PDF guide.
-for f in AppIcon.icns icon-graphite.png icon-bone.png "Guia de String Hub.pdf"; do
+for f in AppIcon.icns icon-graphite.png icon-bone.png "Guia de Stringed Hands.pdf"; do
   if [ -f "app/Resources/$f" ]; then
     cp "app/Resources/$f" "$APP/Contents/Resources/$f"
   fi

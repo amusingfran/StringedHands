@@ -3,7 +3,7 @@ name = "tabctl"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Terminal tool to inspect, print and play Guitar Pro files with String Hub's engine."
+description = "Terminal tool to inspect, print and play Guitar Pro files with Stringed Hands's engine."
 
 [dependencies]
 gp-format = { path = "../gp-format" }

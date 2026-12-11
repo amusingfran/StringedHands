@@ -127,9 +127,9 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: Type (DESIGN v3: unified with String Hub's Space Grotesk + Geist)
+// MARK: Type (DESIGN v3: unified with Stringed Hands's Space Grotesk + Geist)
 
-/// Three voices unified with String Hub: Space Grotesk tabular numerals for readings,
+/// Three voices unified with Stringed Hands: Space Grotesk tabular numerals for readings,
 /// Geist Semibold for technical silkscreen labels, and Geist Medium/Semibold for layer names.
 public enum Face {
     public static func numeral(_ size: CGFloat) -> Font {

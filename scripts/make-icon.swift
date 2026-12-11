@@ -1,4 +1,4 @@
-// Renders String Hub's app icon (1024 px master) and every size macOS needs, then packs them
+// Renders Stringed Hands's app icon (1024 px master) and every size macOS needs, then packs them
 // into app/Resources/AppIcon.icns with iconutil. Run: swift scripts/make-icon.swift
 // The mark: six strings converging on one amber point (the hub), which rings outward.
 import AppKit

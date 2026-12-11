@@ -42,10 +42,10 @@ struct MenuBarTimer: View {
     }
 }
 
-/// "Start Session" for Shortcuts and Spotlight: opens String Hub and starts a free session.
+/// "Start Session" for Shortcuts and Spotlight: opens Stringed Hands and starts a free session.
 struct StartSessionIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Session"
-    static let description = IntentDescription("Opens String Hub and starts a free practice session.")
+    static let description = IntentDescription("Opens Stringed Hands and starts a free practice session.")
     static let openAppWhenRun = true
 
     @MainActor

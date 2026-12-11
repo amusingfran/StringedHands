@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>String Hub</string>
+	<string>Stringed Hands</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -44,7 +44,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>String Hub</string>
+	<string>Stringed Hands</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -58,7 +58,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>String Hub uses the audio input for the tuner and the recorder.</string>
+	<string>Stringed Hands uses the audio input for the tuner and the recorder.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

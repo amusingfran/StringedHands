@@ -3,7 +3,7 @@ import AudioCore
 import StringHubDesign
 import SwiftUI
 
-/// The tuner as a full module (Afinador's engine, String Hub's face): a large dial with coloured
+/// The tuner as a full module (Afinador's engine, Stringed Hands's face): a large dial with coloured
 /// zones, one coloured peg per string, and the settings in a side card.
 /// Everything that moves with the signal (needle, note, cents, Hz) lives in Core Animation, so the
 /// SwiftUI tree only redraws when a string is locked or finished.
@@ -29,7 +29,7 @@ struct TunerModule: View {
                 strings
                 if t.permission == .denied {
                     TunerCard {
-                        HubLabel("String Hub has no microphone access. Turn it on in System Settings › Privacy & Security › Microphone.", icon: "mic.slash")
+                        HubLabel("Stringed Hands has no microphone access. Turn it on in System Settings › Privacy & Security › Microphone.", icon: "mic.slash")
                             .font(.hub(TypeScale.body)).foregroundStyle(Tokens.statusDanger.color)
                     }
                 } else if let e = t.errorMessage {

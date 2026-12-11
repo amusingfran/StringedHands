@@ -3,7 +3,7 @@ name = "stringhub-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Local MCP server (stdio) so an assistant can read and plan practice in a String Hub data folder."
+description = "Local MCP server (stdio) so an assistant can read and plan practice in a Stringed Hands data folder."
 
 [dependencies]
 library = { path = "../library" }

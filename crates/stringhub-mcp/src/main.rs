@@ -1,5 +1,5 @@
-//! String Hub MCP server: lets an assistant (Claude Desktop, Claude Code, any MCP client) read a
-//! String Hub data folder and help plan practice. It speaks MCP over stdio, one JSON-RPC message per
+//! Stringed Hands MCP server: lets an assistant (Claude Desktop, Claude Code, any MCP client) read a
+//! Stringed Hands data folder and help plan practice. It speaks MCP over stdio, one JSON-RPC message per
 //! line, and touches only the data folder: Markdown in, Markdown out, the same files the app uses.
 //!
 //! It never deletes or overwrites: new routines need a free name (or `overwrite: true`), packs
@@ -94,8 +94,8 @@ impl Server {
                 json!({
                     "protocolVersion": PROTOCOL,
                     "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "stringhub", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": "String Hub is a guitar practice app. Its data folder holds routines (Routines/*.md), the practice journal (Journal/YYYY-MM-DD.md), notes, tabs, method books and videos. Use these tools to see what the user practises and to write routines in String Hub's format. The user owns the programme: propose, and write files only when asked."
+                    "serverInfo": { "name": "stringed-hands", "version": env!("CARGO_PKG_VERSION") },
+                    "instructions": "Stringed Hands is a guitar practice app. Its data folder holds routines (Routines/*.md), the practice journal (Journal/YYYY-MM-DD.md), notes, tabs, method books and videos. Use these tools to see what the user practises and to write routines in Stringed Hands's format. The user owns the programme: propose, and write files only when asked."
                 }),
             ),
             "ping" => ok(id, json!({})),
@@ -217,7 +217,7 @@ impl Server {
             "read_file" => {
                 let p = safe_rel(&s("path").ok_or("path is required")?)?;
                 if !p.ends_with(".md") {
-                    return Err("Only Markdown files (.md) can be read; tabs and books are opened in String Hub.".into());
+                    return Err("Only Markdown files (.md) can be read; tabs and books are opened in Stringed Hands.".into());
                 }
                 std::fs::read_to_string(self.root.join(&p)).map_err(|e| format!("{p}: {e}"))
             }
@@ -270,7 +270,7 @@ fn error(id: Value, code: i64, message: &str) -> Value {
 }
 
 fn tools() -> Value {
-    let routine_format = "String Hub routine format: optional front matter (`---\\ntitle: …\\ntags: [a, b]\\n---`), a `# Title`, then one block per numbered line: `1. Block title · 10 min · [[Methods/Book.pdf#p=34]] · [[Tabs/Song.gp]] · 90 bpm · bars 13-16 · a short note`. Only the title and time are required. Links are paths inside the data folder, as search_library returns them.";
+    let routine_format = "Stringed Hands routine format: optional front matter (`---\\ntitle: …\\ntags: [a, b]\\n---`), a `# Title`, then one block per numbered line: `1. Block title · 10 min · [[Methods/Book.pdf#p=34]] · [[Tabs/Song.gp]] · 90 bpm · bars 13-16 · a short note`. Only the title and time are required. Links are paths inside the data folder, as search_library returns them.";
     json!([
         { "name": "search_library", "description": "Full-text search over tabs, method books (and their chapters and marked exercises), videos, routines, notes and the journal.",
           "inputSchema": { "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer" } }, "required": ["query"] } },
@@ -321,7 +321,7 @@ mod tests {
     fn handshake_and_tool_list() {
         let (_d, mut s) = server();
         let r = call(&mut s, 1, "initialize", json!({ "protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": { "name": "t", "version": "0" } }));
-        assert_eq!(r["result"]["serverInfo"]["name"], "stringhub");
+        assert_eq!(r["result"]["serverInfo"]["name"], "stringed-hands");
         assert!(s.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
         let r = call(&mut s, 2, "tools/list", json!({}));
         assert_eq!(r["result"]["tools"].as_array().unwrap().len(), 11);

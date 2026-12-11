@@ -185,7 +185,7 @@ public final class ControlsStore {
 
     private func startMIDI() {
         var c = MIDIClientRef()
-        let status = MIDIClientCreateWithBlock("String Hub" as CFString, &c, Self.notifyBlock(self))
+        let status = MIDIClientCreateWithBlock("Stringed Hands" as CFString, &c, Self.notifyBlock(self))
         guard status == noErr else { midiError = "MIDI unavailable (\(status))."; return }
         client = c
         var p = MIDIPortRef()

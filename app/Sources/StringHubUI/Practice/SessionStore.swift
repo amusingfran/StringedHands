@@ -452,7 +452,7 @@ public final class SessionStore {
         } else if let url = recordingURL {
             // No audio arrived (permission pending, device gone): leave no empty WAV behind.
             try? FileManager.default.removeItem(at: url)
-            message = "Nothing was recorded. Check that String Hub may use the microphone (System Settings › Privacy & Security › Microphone) and the input in Settings › Audio."
+            message = "Nothing was recorded. Check that Stringed Hands may use the microphone (System Settings › Privacy & Security › Microphone) and the input in Settings › Audio."
         }
         recordingURL = nil
         recordingStarted = nil

@@ -37,6 +37,8 @@ pub struct TrackInfo {
     pub strings: u32,
     /// Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
     pub tuning: Vec<String>,
+    /// The same strings as MIDI notes, lowest first (the tuner offers them as "the tab's tuning").
+    pub tuning_midi: Vec<u8>,
     pub capo: u32,
 }
 
@@ -183,6 +185,7 @@ impl TabDocument {
                     drums: t.percussion,
                     strings: t.tuning.len() as u32,
                     tuning: t.tuning.iter().map(|&p| N[p as usize % 12].to_string()).collect(),
+                    tuning_midi: t.tuning.iter().map(|&p| p as u8).collect(),
                     capo: t.capo as u32,
                 })
                 .collect(),

@@ -11,6 +11,8 @@ public typealias LibraryItem = StringHubKit.LibraryItem
 public enum Resource: Hashable, Sendable {
     case today
     case fretboard
+    /// Chords, scales, modes and a piano.
+    case theory
     case metronome
     case tuner
     case markdown(String)
@@ -545,7 +547,7 @@ public final class LibraryModel {
     }
 
     /// Opens a file of the practice folder (or a Calibre book) where it belongs: tabs, methods, videos,
-    /// routines and Markdown inside String Hub; anything else in its own app.
+    /// routines and Markdown inside Stringed Hands; anything else in its own app.
     public func openPath(_ p: String, anchor: String? = nil, inSplit: Bool = false) {
         if p.hasPrefix("http") { if let u = URL(string: p) { NSWorkspace.shared.open(u) }; return }
         let ext = URL(fileURLWithPath: p).pathExtension.lowercased()
@@ -646,6 +648,7 @@ public final class LibraryModel {
     var resourceName: String? {
         switch main {
         case .fretboard: "Fretboard trainer"
+        case .theory: "Chords & scales"
         case .metronome: "Metronome"
         case .tuner: "Tuner"
         case .markdown(let p): titleOf(p)

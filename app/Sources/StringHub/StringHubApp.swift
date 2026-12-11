@@ -43,7 +43,7 @@ struct StringHubApp: App {
     }
 
     var body: some Scene {
-        Window("String Hub", id: "main") {
+        Window("Stringed Hands", id: "main") {
             RootView()
                 .tint(Tokens.ctaFill.color)
                 .environment(store)

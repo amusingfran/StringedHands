@@ -1,4 +1,4 @@
-# Cómo construir String Hub
+# Cómo construir Stringed Hands
 
 Requisitos: macOS 26 o posterior, Xcode 27 (o Command Line Tools con Swift 6), Rust estable vía rustup.
 
@@ -10,6 +10,6 @@ cargo test --workspace     # solo Rust
 (cd app/Packages/ReaderCore && swift test)
 ```
 
-Desde la Fase 1: `./scripts/build-ffi.sh` genera la librería Rust y los bindings de Swift; `./scripts/make-app.sh` arma `dist.nosync/StringHub.app` (el sufijo `.nosync` evita que iCloud Drive copie los builds) con firma ad-hoc; `./scripts/install.sh` lo copia a `/Applications`.
+Desde la Fase 1: `./scripts/build-ffi.sh` genera la librería Rust y los bindings de Swift; `./scripts/make-app.sh` arma `dist.nosync/Stringed Hands.app` (el sufijo `.nosync` evita que iCloud Drive copie los builds) con firma ad-hoc; `./scripts/install.sh` lo copia a `/Applications`.
 
 La librería Rust se enlaza como `.a` por ruta: con `-l` el linker prefiere el `.dylib` y la app queda atada a la carpeta de build.

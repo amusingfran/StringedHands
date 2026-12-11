@@ -3,7 +3,7 @@ name = "audio-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "String Hub's single output stream: tab synth and song click, offline render, output devices."
+description = "Stringed Hands's single output stream: tab synth and song click, offline render, output devices."
 
 [dependencies]
 gp-format = { path = "../gp-format" }

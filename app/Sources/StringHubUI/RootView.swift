@@ -80,7 +80,7 @@ public struct RootView: View {
         .animation(reduceMotion ? nil : .hub, value: focus)
         .foregroundStyle(Tokens.inkPrimary.color)
         .onExitCommand { if session.focus { session.exitFocus() } }
-        .alert("String Hub", isPresented: Binding(get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {
+        .alert("Stringed Hands", isPresented: Binding(get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {
             Button("OK") { session.message = nil }
         } message: {
             Text(session.message ?? "")
@@ -134,6 +134,7 @@ struct ResourcePane: View {
         case .shelf: MethodShelf()
         case .stats: StatisticsView()
         case .fretboard: FretboardTrainer()
+        case .theory: TheoryModule()
         case .metronome: PolymeterModule().environment(session.metronome)
         case .tuner: TunerModule()
         case .markdown(let p): MarkdownPage(path: p)

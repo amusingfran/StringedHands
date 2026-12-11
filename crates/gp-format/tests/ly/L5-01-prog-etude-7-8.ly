@@ -1,6 +1,6 @@
 \version "2.24.0"
 % autor: agente
-\header { title = "Prog étude in 7/8" composer = "String Hub method" }
+\header { title = "Prog étude in 7/8" composer = "Stringed Hands method" }
 
 etude = {
   \set TabStaff.stringTunings = \stringTuning <b,, e, a, d g b e'>

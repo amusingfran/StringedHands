@@ -6,7 +6,7 @@
 //! ```
 //!
 //! Every `## heading` becomes a tag (`#sweep-picking`) on the linked chapter, exercise or book. The
-//! file is the user's: String Hub drafts it once from the books' contents (keyword matching on
+//! file is the user's: Stringed Hands drafts it once from the books' contents (keyword matching on
 //! chapter titles) and never rewrites it.
 
 use crate::files;
@@ -107,7 +107,7 @@ pub struct ChapterRef<'a> {
 pub fn draft(chapters: &[ChapterRef]) -> String {
     let mut s = String::from(
         "# Techniques\n\nWhere each technique is taught. Every `## heading` becomes a tag on the chapters linked under it \
-         (`## Sweep picking` → #sweep-picking), so ⌘K can list them. String Hub drafted this from the books' contents; \
+         (`## Sweep picking` → #sweep-picking), so ⌘K can list them. Stringed Hands drafted this from the books' contents; \
          edit it freely, it is never rewritten.\n",
     );
     for (name, _) in VOCABULARY {

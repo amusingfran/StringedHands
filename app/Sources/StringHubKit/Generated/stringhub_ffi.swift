@@ -5537,6 +5537,10 @@ public struct TrackInfo {
      * Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
      */
     public var tuning: [String]
+    /**
+     * The same strings as MIDI notes, lowest first (the tuner offers them as "the tab's tuning").
+     */
+    public var tuningMidi: Data
     public var capo: UInt32
 
     // Default memberwise initializers are never public by default, so we
@@ -5550,12 +5554,16 @@ public struct TrackInfo {
          */instrument: String, drums: Bool, strings: UInt32, 
         /**
          * Lowest string first, e.g. ["E", "A", "D", "G", "B", "E"].
-         */tuning: [String], capo: UInt32) {
+         */tuning: [String], 
+        /**
+         * The same strings as MIDI notes, lowest first (the tuner offers them as "the tab's tuning").
+         */tuningMidi: Data, capo: UInt32) {
         self.name = name
         self.instrument = instrument
         self.drums = drums
         self.strings = strings
         self.tuning = tuning
+        self.tuningMidi = tuningMidi
         self.capo = capo
     }
 }
@@ -5582,6 +5590,9 @@ extension TrackInfo: Equatable, Hashable {
         if lhs.tuning != rhs.tuning {
             return false
         }
+        if lhs.tuningMidi != rhs.tuningMidi {
+            return false
+        }
         if lhs.capo != rhs.capo {
             return false
         }
@@ -5594,6 +5605,7 @@ extension TrackInfo: Equatable, Hashable {
         hasher.combine(drums)
         hasher.combine(strings)
         hasher.combine(tuning)
+        hasher.combine(tuningMidi)
         hasher.combine(capo)
     }
 }
@@ -5612,6 +5624,7 @@ public struct FfiConverterTypeTrackInfo: FfiConverterRustBuffer {
                 drums: FfiConverterBool.read(from: &buf), 
                 strings: FfiConverterUInt32.read(from: &buf), 
                 tuning: FfiConverterSequenceString.read(from: &buf), 
+                tuningMidi: FfiConverterData.read(from: &buf), 
                 capo: FfiConverterUInt32.read(from: &buf)
         )
     }
@@ -5622,6 +5635,7 @@ public struct FfiConverterTypeTrackInfo: FfiConverterRustBuffer {
         FfiConverterBool.write(value.drums, into: &buf)
         FfiConverterUInt32.write(value.strings, into: &buf)
         FfiConverterSequenceString.write(value.tuning, into: &buf)
+        FfiConverterData.write(value.tuningMidi, into: &buf)
         FfiConverterUInt32.write(value.capo, into: &buf)
     }
 }

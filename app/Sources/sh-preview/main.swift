@@ -214,6 +214,40 @@ MainActor.assumeIsolated {
         }
         return
     }
+    if args.contains("--ads") {
+        // Real stills for the launch page and ads: demo data only, two finishes, a larger window.
+        seedLibrary(song: song)
+        let big = CGSize(width: 1600, height: 1000)
+        for theme in [StudioTheme.allCases.first { !$0.isDark }!, StudioTheme.allCases.first { $0.isDark }!] {
+            var choice = ThemePreferences.shared.choice
+            choice.fixed = theme
+            ThemePreferences.shared.apply(choice, persist: false)
+            let hub = HubStore(audioEnabled: false)
+            hub.openNow(song)
+            let t = "ad-" + (theme.isDark ? "dark" : "light")
+            render(t + "-home", dark: theme.isDark, size: big, out: out, store: hub, library: { $0.show(.today) })
+            render(t + "-player", dark: theme.isDark, size: big, out: out, store: hub)
+            render(t + "-polymeter", dark: theme.isDark, size: big, out: out, store: hub, setup: {
+                $0.metronome.load(Polyrhythm(a: 3, b: 2))
+            }, library: { $0.show(.metronome) })
+            render(t + "-statistics", dark: theme.isDark, size: big, out: out, store: hub, library: { $0.show(.stats) })
+            render(t + "-fretboard", dark: theme.isDark, size: big, out: out, store: hub, library: { $0.show(.fretboard) })
+            render(t + "-routine", dark: theme.isDark, size: big, out: out, store: hub, library: { l in
+                l.section = .routines
+                l.show(.routine("Routines/Daily technique.md"))
+            })
+            let d = UserDefaults.standard
+            for (tab, root, extra) in [("Chords", 0, "theory.chord=maj7"), ("Scales", 9, "theory.scale=minpent"),
+                                       ("Modes", 9, "theory.mode=Dorian"), ("Piano", 2, "theory.chord=m7")] {
+                d.set(tab, forKey: "theory.tab")
+                d.set(root, forKey: "theory.root")
+                let kv = extra.split(separator: "=").map(String.init)
+                d.set(kv[1], forKey: kv[0])
+                render(t + "-" + tab.lowercased(), dark: theme.isDark, size: big, out: out, store: hub, library: { $0.show(.theory) })
+            }
+        }
+        return
+    }
     if args.contains("--fretboard") {
         let defaults = UserDefaults.standard
         let priorFolder = defaults.object(forKey: SessionStore.dataFolderKey)
