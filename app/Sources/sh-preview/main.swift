@@ -255,17 +255,17 @@ MainActor.assumeIsolated {
         let data = out.appendingPathComponent(".preview-data-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: data) }
         for dark in [false, true] {
-            for phase in ["prepare", "play", "review"] {
+            for phase in ["prepare", "play", "review", "name", "every", "tab", "staff"] {
                 let hub = HubStore(audioEnabled: false)
                 let session = SessionStore(hub: hub, audio: false)
                 session.setDataFolder(data)
                 let scheme: ColorScheme = dark ? .dark : .light
                 let content = FretboardHandoffScreen(phase: phase).environment(session)
-                    .frame(width: 1000, height: 820)
+                    .frame(width: 1240, height: 1180)
                     .foregroundStyle(Tokens.inkPrimary.color).background(Tokens.surfaceCanvas.color)
                     .environment(\.colorScheme, scheme)
                 let host = NSHostingView(rootView: content)
-                let bounds = NSRect(x: 0, y: 0, width: 1000, height: 820)
+                let bounds = NSRect(x: 0, y: 0, width: 1240, height: 1180)
                 let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 window.contentView = host

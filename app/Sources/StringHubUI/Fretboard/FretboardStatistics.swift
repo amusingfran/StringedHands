@@ -89,7 +89,7 @@ struct FretboardStatistics: View {
                                 Text("\(item.date.formatted()) · \(item.score) pts").tag(Optional(item.id))
                             }
                         }
-                        Text("\(entry.tuning.name) · \(entry.mode.rawValue) · level \(entry.stage) · \(entry.input.rawValue)")
+                        Text("\(entry.tuning.name) · \(entry.mode.title) · \(entry.setting) · \(entry.input.rawValue)")
                         let series = history.filter { entry.comparable(to: $0) && $0.date <= entry.date }.prefix(12).reversed()
                         Text("Score over \(series.count) comparable rounds").font(.hub(15, .semibold))
                         Chart(Array(series)) { point in

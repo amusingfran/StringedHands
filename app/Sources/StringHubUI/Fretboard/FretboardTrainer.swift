@@ -2,114 +2,113 @@ import AudioCore
 import StringHubDesign
 import SwiftUI
 
+/// Six games for learning the neck: find a named note, name a lit position, find every position of a
+/// note, build intervals, read tab and read the staff. Answers come from the mouse or a real instrument.
+/// Misses come back a few prompts later, and a mastery map remembers every position across rounds.
 struct FretboardTrainer: View {
     var handoffPhase: String? = nil
     @Environment(SessionStore.self) private var session
-    @State private var instrument = Instrument.guitar6
-    @State private var tuning = Tuning.defaultTuning(for: .guitar6)
-    @State private var exercise = BoardExercise.notes
-    @State private var input = BoardInput.mouse
-    @State private var manualStage = 0
-    @State private var hideBoard = false
+
+    @AppStorage("fb.exercise") private var exerciseRaw = BoardExercise.notes.rawValue
+    @AppStorage("fb.instrument") private var instrumentRaw = Instrument.guitar6.rawValue
+    @AppStorage("fb.tuning") private var tuningID = ""
+    @AppStorage("fb.rows") private var rowsText = ""
+    @AppStorage("fb.lo") private var lo = 0
+    @AppStorage("fb.hi") private var hi = 7
+    @AppStorage("fb.naturals") private var naturals = true
+    @AppStorage("fb.spelling") private var spelling = 2 // 0 sharps, 1 flats, 2 both
+    @AppStorage("fb.length") private var length = 20
+    @AppStorage("fb.limit") private var limitSeconds = 0
+    @AppStorage("fb.askString") private var askString = true
+    @AppStorage("fb.allIntervals") private var allIntervals = false
+    @AppStorage("fb.input") private var inputRaw = BoardInput.mouse.rawValue
+    @AppStorage("fb.hide") private var hideBoard = false
+    @AppStorage("fb.voice") private var voice = false
+    @AppStorage("fb.autoplay") private var autoplay = true
+    @AppStorage("fb.sound") private var sound = true
+    @AppStorage("fb.lefty") private var lefty = false
+    @AppStorage("fb.map") private var showMastery = false
+
     @State private var round: BoardRound?
     @State private var history: [BoardResult] = []
     @State private var message: String?
     @State private var listening = false
-    @State private var saved = false
     @State private var gate = BoardPitchGate()
     @State private var secondsLeft = 0
-    private var now: Double { ProcessInfo.processInfo.systemUptime }
-    private var stage: Int {
-        manualStage == 0 ? BoardResult.guidedStage(history: history, tuning: tuning, input: input, exercise: exercise) : manualStage
+    @State private var flash: Flash?
+    @State private var wrongs: [BoardPosition] = []
+    @State private var reveal: [BoardPosition] = []
+    @State private var settled: BoardPrompt?
+    @State private var token = 0
+    @State private var saved = false
+
+    struct Flash: Equatable {
+        enum Tone { case good, warn, bad }
+        let text: String
+        let tone: Tone
     }
-    private var level: BoardLevel { BoardLevel(strings: tuning.strings.count, stage: stage) }
+
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+    private var naming: NoteNaming { session.tuner.naming }
+
+    // MARK: Derived settings
+
+    private var exercise: BoardExercise { BoardExercise(rawValue: exerciseRaw) ?? .notes }
+    private var instrument: Instrument { Instrument(rawValue: instrumentRaw) ?? .guitar6 }
+    private var tunings: [Tuning] {
+        session.tuner.tunings.filter {
+            $0.instrument == instrument && $0.strings.count == instrument.stringCount && $0.strings.allSatisfy { (0...115).contains($0) }
+        }
+    }
+    private var tuning: Tuning { tunings.first { $0.id == tuningID } ?? Tuning.defaultTuning(for: instrument) }
+    private var rows: Set<Int> {
+        let n = tuning.strings.count
+        let picked = Set(rowsText.split(separator: ",").compactMap { Int($0) }.filter { (0..<n).contains($0) })
+        return picked.isEmpty ? Set(0..<n) : picked
+    }
+    private var zone: BoardZone { BoardZone(rows: rows, lo: min(lo, hi), hi: max(lo, hi), naturalsOnly: naturals) }
+    private var input: BoardInput { exercise.allowsInstrument ? (BoardInput(rawValue: inputRaw) ?? .mouse) : .mouse }
+    private var flats: Bool? { naturals ? false : spelling == 0 ? false : spelling == 1 ? true : nil }
+    private var setup: BoardSetup {
+        BoardSetup(exercise: exercise, zone: zone, input: input, length: length,
+                   limit: limitSeconds > 0 ? Double(limitSeconds) : nil, askString: askString,
+                   intervals: allIntervals ? BoardInterval.allCases : BoardInterval.chordTones)
+    }
+    private var boxes: [Int: Int] { BoardMastery.boxes(history, tuning: tuning) }
+    private var neckFrets: Int { min(24, max(12, round?.setup.zone.hi ?? hi)) }
+
+    // MARK: Body
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    HubIcon("guitar", size: 26).foregroundStyle(Tokens.accentSignal.color)
-                    Text("Fretboard trainer").font(.display(28))
-                    Spacer()
-                    Text(round == nil ? "Preparation" : round?.complete == true ? "Round review" : "In practice")
-                        .font(.hub(14, .semibold)).padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(Tokens.accentWash.color, in: Capsule())
-                }
+                header
                 if let round {
-                    Text("\(exercise.rawValue)   /   \(tuning.name)   /   \(round.level.label)   /   \(input.rawValue)").font(.hub(15, .medium))
-                    Hairline()
-                    if let target = round.target {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                if let interval = round.interval {
-                                    Text(interval.title).font(.display(32))
-                                    Text("Above \(note(target.midi - interval.rawValue))")
-                                } else { Text(note(target.midi)).font(.display(46, .medium)) }
-                                Text("String \(tuning.strings.count - target.row)")
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                Text("\(secondsLeft) s left").font(.display(22))
-                                Text("\(round.result.attempts.count + 1) of 10 · \(round.result.score) pts")
-                            }
-                        }
-                        FretboardClock(start: round.start, duration: round.level.seconds, secondsLeft: secondsLeft, still: handoffPhase != nil)
-                            .frame(height: 5).accessibilityHidden(true)
-                    } else if let last = round.result.attempts.last {
-                        HStack(spacing: 8) {
-                            FretboardCue(symbol: feedbackSymbol(last.outcome))
-                                .frame(width: 20, height: 20).clipped().accessibilityHidden(true)
-                            Text(feedback(last)).font(.hub(TypeScale.heading, .medium))
-                        }
-                        Text("\(note(last.midi)) · string \(last.string) · fret \(last.fret)")
-                    }
-                    if input == .mouse || !hideBoard || round.target == nil {
-                        FretboardNeck(tuning: tuning, level: round.level, naming: session.tuner.naming,
-                                      requestedRow: round.target?.row,
-                                      solution: round.target == nil ? round.result.attempts.last : nil,
-                                      pick: input == .mouse && round.target != nil ? { row, fret in
-                            guard let target = round.target else { return }
-                            finish(target.row == row && target.fret == fret, at: now)
-                        } : nil)
-                    }
-                    RoundTrail(attempts: round.result.attempts)
-                    if round.complete {
-                        Text("Round complete · \(round.result.hits)/10 correct · \(round.result.score) pts").font(.headline)
-                        BoardReview(result: round.result, history: history, naming: session.tuner.naming)
-                        if saved {
-                            Text("Guided level for your next round: \(BoardResult.guidedStage(history: history, tuning: tuning, input: input, exercise: exercise))")
-                            Button("Practice again") { self.round = nil }
-                        } else { Button("Save result") { save(round.result) } }
-                    } else {
-                        HStack {
-                            if round.target == nil { PrimaryButton(title: "Next note") { next() } }
-                            Button("End round") { stop(); self.round = nil }
-                        }
-                    }
+                    if round.complete { review(round) } else { play(round) }
                 } else {
-                    setup
+                    setupPage
                 }
-                if let message { Text(message).foregroundStyle(Tokens.statusDanger.color) }
+                if let message {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.hub(TypeScale.small)).foregroundStyle(Tokens.statusDanger.color)
+                }
             }
-            .padding(24)
-            .frame(maxWidth: 1040, alignment: .leading)
+            .frame(maxWidth: 1180, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
         }
+        .background(Tokens.surfaceCanvas.color)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(phases: .down) { press in key(press) }
         .task(id: session.dataFolder) {
             if let handoffPhase { stageHandoff(handoffPhase); return }
             stop(); round = nil
             do { history = try BoardResult.history(in: session.dataFolder); message = nil }
             catch { history = []; message = error.localizedDescription }
         }
-        .task(id: round?.target != nil) {
-            guard handoffPhase == nil else { return }
-            while let round, round.target != nil, !Task.isCancelled {
-                let left = round.start + round.level.seconds - now
-                if left <= 0 { finish(false, at: now); return }
-                secondsLeft = Int(ceil(left))
-                do { try await Task.sleep(for: .seconds(max(0.01, left - Double(secondsLeft - 1)))) } catch { return }
-            }
-        }
+        .task(id: token) { await clock() }
         .onChange(of: session.tuner.isRunning) { _, running in
             if listening && !running && round?.complete == false {
                 round = nil
@@ -117,129 +116,796 @@ struct FretboardTrainer: View {
                 stop()
             }
         }
-        .onDisappear { stop() }
+        .onChange(of: instrumentRaw) { _, _ in tuningID = ""; rowsText = "" }
+        .onChange(of: tuningID) { _, _ in if listening { setRange() } }
+        .onDisappear { stop(); BoardVoice.shared.stop() }
     }
 
-    private var setup: some View {
+    // MARK: Header
+
+    private var header: some View {
+        let known = zone.positions(tuning).filter { (boxes[$0.key] ?? -1) >= BoardMastery.known }.count
+        let total = zone.positions(tuning).count
+        return HStack(alignment: .center, spacing: 14) {
+            HubBadgeIcon("guitars.fill", hue: Tokens.hueStats, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fretboard trainer").font(.display(28))
+                Text("Learn every note on the neck: find it, name it, read it, play it.")
+                    .font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+            }
+            Spacer()
+            statPill("flame.fill", "\(BoardResult.dayStreak(history))-day streak", Tokens.hueTabs)
+            statPill("checkmark.seal.fill", "\(known) of \(total) known", Tokens.hueMethods)
+            statPill("trophy.fill", "\(history.filter { $0.mode == exercise }.map(\.score).max() ?? 0) best", Tokens.hueToday)
+        }
+    }
+
+    private func statPill(_ symbol: String, _ text: String, _ hue: Token) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.hub(13, .semibold))
+            .foregroundStyle(hue.color)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(hue.color.opacity(0.12), in: Capsule())
+    }
+
+    // MARK: Setup
+
+    private var setupPage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                ForEach(BoardExercise.allCases) { e in modeCard(e) }
+            }
+            zoneCard
+            HStack(alignment: .top, spacing: 16) {
+                roundCard.frame(maxWidth: .infinity)
+                startCard.frame(width: 360)
+            }
+        }
+    }
+
+    private func modeCard(_ e: BoardExercise) -> some View {
+        let on = e == exercise
+        return Button { exerciseRaw = e.rawValue } label: {
+            HStack(spacing: 12) {
+                HubBadgeIcon(e.symbol, hue: e.hue, size: 38)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(e.title).font(.hub(16, .semibold)).foregroundStyle(Tokens.inkPrimary.color)
+                    Text(e.blurb).font(.hub(12.5)).foregroundStyle(Tokens.inkMuted.color).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(e.hue.color).font(.system(size: 18)) }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
+            .background(on ? e.hue.color.opacity(0.13) : Tokens.surfaceFloating.color, in: .rect(cornerRadius: Radius.lg))
+            .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(on ? e.hue.color.opacity(0.7) : Tokens.borderHairline.color, lineWidth: on ? 1.5 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var zoneCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FretboardNeck(tuning: tuning, level: level, naming: session.tuner.naming, studying: true)
-            Text("Study the colored positions before recall. Fret 0 is the open string.")
-                .font(.hub(14)).foregroundStyle(Tokens.inkMuted.color)
-            Hairline()
-            HStack {
-                HubIcon("target", size: 18).foregroundStyle(Tokens.accentSignal.color)
-                Picker("Exercise", selection: $exercise) {
-                    ForEach(BoardExercise.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-            }
-            Text(exercise == .notes ? "Find the named pitch on the requested string." :
-                    "Build a third or fifth above the given root. Find that pitch on the requested string.")
-            HStack {
-                Picker("Instrument", selection: $instrument) {
+            HStack(spacing: 10) {
+                Text("Your zone").font(.hub(16, .semibold))
+                Text(zone.summary(strings: tuning.strings.count)).font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+                Spacer()
+                Picker("", selection: $instrumentRaw) {
                     ForEach(Instrument.allCases, id: \.self) { i in
-                        Text("\(i.rawValue.hasPrefix("bass") ? "Bass" : "Guitar") · \(i.stringCount) strings").tag(i)
+                        Text("\(i.isBass ? "Bass" : "Guitar") · \(i.stringCount)").tag(i.rawValue)
                     }
-                }.onChange(of: instrument) { _, value in
-                    tuning = Tuning.defaultTuning(for: value); manualStage = 0
-                }
-                Picker("Tuning", selection: $tuning) {
-                    ForEach(session.tuner.tunings.filter { $0.instrument == instrument && $0.strings.count == instrument.stringCount && $0.strings.allSatisfy { (0...115).contains($0) } }) {
-                        Text($0.name).tag($0)
-                    }
-                }
+                }.labelsHidden().frame(width: 130)
+                Picker("", selection: Binding(get: { tuning.id }, set: { tuningID = $0 })) {
+                    ForEach(tunings) { t in Text(t.name).tag(t.id) }
+                }.labelsHidden().frame(width: 190)
+                Toggle("Left-handed", isOn: $lefty).toggleStyle(.switch).controlSize(.small).font(.hub(TypeScale.small))
             }
-            Picker("Difficulty", selection: $manualStage) {
-                Text("Guided progression").tag(0)
-                ForEach(1...(instrument.stringCount + 1), id: \.self) { index in
-                    Text(BoardLevel(strings: instrument.stringCount, stage: index).label).tag(index)
+            FretNeck(tuning: tuning, zone: zone, lastFret: min(24, max(12, hi)), lefty: lefty,
+                     marks: previewMarks, naming: naming, pick: { p in if sound { NotePlayer.shared.play([p.midi], voice: .steel, length: 1.2) } })
+            HStack(spacing: 14) {
+                Picker("", selection: $showMastery) {
+                    Text("Note names").tag(false)
+                    Text("Mastery map").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 240)
+                if showMastery { heatLegend } else {
+                    Text("Click any fret to hear it. Study the zone before you start.")
+                        .font(.hub(12.5)).foregroundStyle(Tokens.inkMuted.color)
                 }
-            }
-            Picker("Answer with", selection: $input) {
-                ForEach(BoardInput.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented)
-            if input == .instrument {
-                Text("Play one note on the requested string. Audio checks pitch and octave. Mute the strings before each prompt.")
-                Toggle("Hide the diagram during recall", isOn: $hideBoard)
-                if !listening {
-                    Button("Enable instrument input") { listen() }
-                } else if session.tuner.isRunning {
-                    Text(session.tuner.devices.activeInput?.name ?? "System input")
-                } else {
-                    Text(session.tuner.errorMessage ?? (session.tuner.permission == .denied ? "Allow microphone access in System Settings, or choose Mouse." : "Waiting for audio input…"))
-                    Button("Retry input") { stop(); listen() }
-                }
+                Spacer()
             }
             Hairline()
-            Text("\(level.label) · frets 0–\(level.lastFret) · \(Int(level.seconds)) seconds per note")
-            Text("Find 10 notes. Get 8 correct to advance in guided practice.")
-                .foregroundStyle(Tokens.inkMuted.color)
-            PrimaryButton(title: "Start round") {
-                saved = false; message = nil
-                round = BoardRound(tuning: tuning, stage: stage, input: input, exercise: exercise)
-                next()
-            }.disabled(input == .instrument && (!listening || !session.tuner.isRunning))
+            HStack(alignment: .top, spacing: 26) {
+                VStack(alignment: .leading, spacing: 8) {
+                    label("Strings")
+                    HStack(spacing: 5) {
+                        ForEach((0..<tuning.strings.count).reversed(), id: \.self) { row in
+                            let on = rows.contains(row)
+                            chip("\(tuning.strings.count - row)", sub: NoteMapper.name(noteIndex: tuning.strings[row] % 12, naming: naming),
+                                 on: on, hue: Tokens.hueToday) { toggle(row) }
+                        }
+                        chip("All", on: rows.count == tuning.strings.count, hue: Tokens.hueToday) { rowsText = "" }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    label("Frets  \(min(lo, hi))–\(max(lo, hi))")
+                    HStack(spacing: 5) {
+                        ForEach([[0, 4], [0, 7], [5, 9], [7, 12], [0, 12], [12, 17], [0, 22]], id: \.self) { r in
+                            chip("\(r[0])–\(r[1])", on: lo == r[0] && hi == r[1], hue: Tokens.hueTabs) { lo = r[0]; hi = r[1] }
+                        }
+                    }
+                    HStack(spacing: 12) {
+                        Stepper("From \(lo)", value: $lo, in: 0...24).font(.hub(TypeScale.small))
+                        Stepper("To \(hi)", value: $hi, in: 1...24).font(.hub(TypeScale.small))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    label("Notes")
+                    Picker("", selection: $naturals) {
+                        Text("Natural").tag(true)
+                        Text("All 12").tag(false)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 170)
+                    Picker("", selection: $spelling) {
+                        Text("♯").tag(0); Text("♭").tag(1); Text("Both").tag(2)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 170).disabled(naturals)
+                }
+            }
         }
-        .onChange(of: input) { _, value in if value == .mouse { stop() } }
-        .onChange(of: tuning) { _, _ in if listening { setRange() } }
+        .padding(18)
+        .hubCard(tint: Tokens.hueToday)
     }
 
-    // The handoff renderer uses the same view and model with an isolated, unsaved round.
-    private func stageHandoff(_ phase: String) {
-        manualStage = 3
-        guard phase != "prepare" else { return }
-        var sample = BoardRound(tuning: tuning, stage: 3, input: .mouse)
-        for index in 0..<(phase == "review" ? 10 : 3) {
-            sample.next(at: 0)
-            sample.answer(correct: index % 4 != 0, at: index == 4 ? 8 : 2)
+    private var previewMarks: [NeckMark] {
+        zone.positions(tuning).map { p in
+            let name = BoardSpelling.name(p.midi, flat: spelling == 1, naming: naming)
+            return showMastery ? NeckMark(row: p.row, fret: p.fret, label: name, style: .heat(boxes[p.key]))
+                               : NeckMark(row: p.row, fret: p.fret, label: name, style: .note)
         }
-        if !sample.complete { sample.next(at: now - 2); secondsLeft = 6 }
-        saved = sample.complete
-        history = sample.complete ? [sample.result] : []
-        round = sample
     }
 
-    private func note(_ midi: Int) -> String {
-        NoteMapper.name(noteIndex: midi % 12, naming: session.tuner.naming) + String(Int(floor(Double(midi) / 12)) - 1)
+    private var heatLegend: some View {
+        HStack(spacing: 6) {
+            Text("New").font(.hub(11.5)).foregroundStyle(Tokens.inkMuted.color)
+            Capsule().fill(Tokens.surfaceSubtle.color).frame(width: 18, height: 10)
+            Text("Missed").font(.hub(11.5)).foregroundStyle(Tokens.inkMuted.color)
+            ForEach(0..<6, id: \.self) { i in Capsule().fill(FretboardStyle.heat[i].color).frame(width: 18, height: 10) }
+            Text("Fast every time").font(.hub(11.5)).foregroundStyle(Tokens.inkMuted.color)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Mastery colours from missed, red, to fast every time, green")
     }
+
+    private var roundCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Round").font(.hub(16, .semibold))
+            row("Prompts") {
+                Picker("", selection: $length) {
+                    Text("10").tag(10); Text("20").tag(20); Text("40").tag(40); Text("1-min sprint").tag(0)
+                }.pickerStyle(.segmented).labelsHidden()
+            }
+            row("Clock") {
+                Picker("", selection: $limitSeconds) {
+                    Text("Off").tag(0); Text("10 s").tag(10); Text("5 s").tag(5); Text("3 s").tag(3)
+                }.pickerStyle(.segmented).labelsHidden().disabled(length == 0)
+            }
+            if exercise == .notes {
+                row("Where") {
+                    Picker("", selection: $askString) {
+                        Text("On a given string").tag(true); Text("Anywhere in the zone").tag(false)
+                    }.pickerStyle(.segmented).labelsHidden()
+                }
+            }
+            if exercise == .intervals {
+                row("Intervals") {
+                    Picker("", selection: $allIntervals) {
+                        Text("Chord tones (3rds, 5th)").tag(false); Text("All, m2 to octave").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden()
+                }
+            }
+            row("Answer with") {
+                Picker("", selection: $inputRaw) {
+                    ForEach(BoardInput.allCases, id: \.self) { Text($0 == .mouse ? "Mouse" : "My instrument").tag($0.rawValue) }
+                }.pickerStyle(.segmented).labelsHidden().disabled(!exercise.allowsInstrument)
+            }
+            if !exercise.allowsInstrument {
+                Text("\(exercise.title) is answered on screen: a played note can't tell which string it came from.")
+                    .font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+            } else if input == .instrument {
+                instrumentPanel
+            }
+            Hairline()
+            HStack(spacing: 18) {
+                Toggle("Speak prompts", isOn: $voice)
+                Toggle("Next prompt by itself", isOn: $autoplay)
+                Toggle("Play each answer", isOn: $sound)
+            }
+            .toggleStyle(.checkbox).font(.hub(TypeScale.small))
+        }
+        .padding(18)
+        .hubCard()
+    }
+
+    private var instrumentPanel: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(exercise == .tab || exercise == .staff
+                 ? "Play the exact pitch shown. Let each note ring briefly, then mute before the next."
+                 : "Play the note in any octave. Mute the strings before each prompt.")
+                .font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+            HStack {
+                if !listening {
+                    Button("Turn on the input") { listen() }
+                } else if session.tuner.isRunning {
+                    Label(session.tuner.devices.activeInput?.name ?? "System input", systemImage: "waveform")
+                        .font(.hub(TypeScale.small)).foregroundStyle(Tokens.statusOK.color)
+                } else {
+                    Text(session.tuner.errorMessage ?? (session.tuner.permission == .denied
+                        ? "Allow microphone access in System Settings, or answer with the mouse." : "Waiting for audio input…"))
+                        .font(.hub(TypeScale.small))
+                    Button("Retry") { stop(); listen() }
+                }
+                Spacer()
+                Toggle("Hide the neck while playing", isOn: $hideBoard).toggleStyle(.checkbox).font(.hub(TypeScale.small))
+            }
+        }
+    }
+
+    private var startCard: some View {
+        let pool = zone.positions(tuning)
+        let weak = pool.filter { (boxes[$0.key] ?? 9) <= 1 }
+        let known = pool.filter { (boxes[$0.key] ?? -1) >= BoardMastery.known }.count
+        let guided = BoardResult.guidedStage(history: history, tuning: tuning, input: input, exercise: .notes)
+        let blocked = input == .instrument && (!listening || !session.tuner.isRunning)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                HubBadgeIcon(exercise.symbol, hue: exercise.hue, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(exercise.title).font(.display(20))
+                    Text(exercise.blurb).font(.hub(12.5)).foregroundStyle(Tokens.inkMuted.color)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(pool.count) positions in play · \(known) known").font(.hub(TypeScale.small, .semibold))
+                Text(length == 0 ? "As many as you can in one minute." : "\(length) prompts\(limitSeconds > 0 ? ", \(limitSeconds) s each" : ", no clock").")
+                    .font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+                Text("Misses come back three prompts later. Two misses on one prompt show a hint.")
+                    .font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+            }
+            PrimaryButton(title: "Start round") { start(setup, focus: nil) }
+                .disabled(blocked || pool.isEmpty)
+                .keyboardShortcut(.return, modifiers: [])
+            if !weak.isEmpty {
+                Button { start(setup, focus: weak) } label: {
+                    Label("Drill \(weak.count) weak spot\(weak.count == 1 ? "" : "s")", systemImage: "scope")
+                }
+                .buttonStyle(.bordered).tint(Tokens.statusDanger.color).disabled(blocked)
+            }
+            if exercise == .notes {
+                Button {
+                    var s = BoardSetup(exercise: .notes, zone: BoardLevel(strings: tuning.strings.count, stage: guided).zone,
+                                       input: input, length: BoardRound.length,
+                                       limit: BoardLevel(strings: tuning.strings.count, stage: guided).seconds)
+                    s.stage = guided
+                    start(s, focus: nil)
+                } label: {
+                    Label("Guided path · \(BoardLevel(strings: tuning.strings.count, stage: guided).label)", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }
+                .buttonStyle(.borderless).font(.hub(TypeScale.small)).disabled(blocked)
+                .help("Ten prompts on a zone that grows one string at a time. Eight right answers unlock the next step.")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(exercise.hue.color.opacity(0.08), in: .rect(cornerRadius: Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(exercise.hue.color.opacity(0.35), lineWidth: 1))
+    }
+
+    // MARK: Playing
+
+    private func play(_ r: BoardRound) -> some View {
+        let e = r.setup.exercise
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Label(e.title, systemImage: e.symbol).font(.hub(13, .semibold)).foregroundStyle(e.hue.color)
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(e.hue.color.opacity(0.13), in: Capsule())
+                Text(r.result.setting.isEmpty ? (r.result.config ?? "") : r.result.setting)
+                    .font(.hub(12.5)).foregroundStyle(Tokens.inkMuted.color).lineLimit(1)
+                Spacer()
+                Button("End round") { endRound() }.keyboardShortcut(.escape, modifiers: [])
+            }
+            HStack(alignment: .top, spacing: 14) {
+                promptCard(r).frame(maxWidth: .infinity, minHeight: 200)
+                scoreCard(r).frame(width: 250)
+            }
+            if let limit = r.limit, r.prompt != nil {
+                FretboardClock(start: r.start, duration: limit, secondsLeft: secondsLeft, still: handoffPhase != nil)
+                    .frame(height: 6).accessibilityHidden(true)
+            }
+            if r.setup.input == .mouse || !hideBoard || r.prompt == nil {
+                FretNeck(tuning: r.tuning, zone: r.setup.zone, lastFret: neckFrets, lefty: lefty, marks: playMarks(r),
+                         highlightRow: e == .notes && r.setup.askString ? r.prompt?.target.row : nil, naming: naming,
+                         pick: r.setup.input == .mouse && r.prompt != nil && e != .name ? { p in
+                             respond(at: p) { $0.respond(position: p, at: now) }
+                         } : nil)
+                    .padding(14)
+                    .hubCard()
+            }
+            if e == .name { nameButtons(r) }
+            trail(r)
+            if r.prompt == nil, !autoplay || handoffPhase != nil {
+                HStack {
+                    PrimaryButton(title: "Next prompt") { next() }.keyboardShortcut(.space, modifiers: [])
+                    Text("or press Space").font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func promptCard(_ r: BoardRound) -> some View {
+        let e = r.setup.exercise
+        let p = r.prompt ?? settled
+        VStack(alignment: .leading, spacing: 10) {
+            if let p {
+                switch e {
+                case .notes:
+                    eyebrow(r.setup.input == .instrument ? "Play" : "Find")
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        bigNote(p.target.midi, flat: p.flat)
+                        Text(r.setup.askString ? "on string \(r.tuning.strings.count - p.target.row)" : "anywhere in the zone")
+                            .font(.display(24)).foregroundStyle(Tokens.inkMuted.color)
+                    }
+                case .name:
+                    eyebrow("Which note is this?")
+                    Text("String \(r.tuning.strings.count - p.target.row) · fret \(p.target.fret)")
+                        .font(.display(40))
+                    Text("Click a name below, or type its letter.").font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+                case .every:
+                    eyebrow("Find every")
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        bigNote(p.target.midi, flat: p.flat)
+                        let total = r.answers.count
+                        Text(r.prompt == nil ? "all found" : "\(r.found.count) of \(total) found")
+                            .font(.display(24)).foregroundStyle(Tokens.inkMuted.color)
+                    }
+                case .intervals:
+                    eyebrow(r.setup.input == .instrument ? "Play the" : "Find the")
+                    Text(p.interval?.title ?? "Note").font(.display(46))
+                    if let root = p.root {
+                        HStack(spacing: 8) {
+                            Text("above").font(.display(22)).foregroundStyle(Tokens.inkMuted.color)
+                            notePill(root.midi, flat: p.flat, size: 22)
+                            Text("string \(r.tuning.strings.count - root.row), fret \(root.fret)")
+                                .font(.hub(TypeScale.body)).foregroundStyle(Tokens.inkMuted.color)
+                        }
+                    }
+                case .tab:
+                    eyebrow(r.setup.input == .instrument ? "Play this phrase" : "Click this phrase on the neck")
+                    if let shown = r.phrase.isEmpty ? nil : r.phrase {
+                        TabPhrasePrompt(notes: shown, step: r.phraseStep, strings: r.tuning.strings.count)
+                            .frame(height: CGFloat(r.tuning.strings.count) * 20 + 30)
+                    } else {
+                        TabPhrasePrompt(notes: [p.target], step: 1, strings: r.tuning.strings.count)
+                            .frame(height: CGFloat(r.tuning.strings.count) * 20 + 30)
+                    }
+                case .staff:
+                    eyebrow(r.setup.input == .instrument ? "Play this note" : "Find this exact pitch on the neck")
+                    HStack(spacing: 20) {
+                        StaffPrompt(midi: p.target.midi, flat: p.flat, bass: r.tuning.instrument.isBass)
+                            .frame(width: 340, height: 180)
+                            .background(Tokens.surfaceCanvas.color, in: .rect(cornerRadius: Radius.md))
+                        if r.prompt == nil {
+                            VStack(alignment: .leading) {
+                                bigNote(p.target.midi, flat: p.flat)
+                                Text("octave \(p.target.midi / 12 - 1)").font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+                            }
+                        }
+                    }
+                }
+            } else {
+                eyebrow("Get ready")
+                Text("Next prompt…").font(.display(30)).foregroundStyle(Tokens.inkMuted.color)
+            }
+            Spacer(minLength: 0)
+            if let flash {
+                Label(flash.text, systemImage: flash.tone == .good ? "checkmark.circle.fill" : flash.tone == .warn ? "lightbulb.fill" : "xmark.circle.fill")
+                    .font(.hub(15, .semibold))
+                    .foregroundStyle(flash.tone == .good ? Tokens.statusOK.color : flash.tone == .warn ? Tokens.statusWarn.color : Tokens.statusDanger.color)
+                    .transition(.opacity)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(e.hue.color.opacity(0.07), in: .rect(cornerRadius: Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(e.hue.color.opacity(0.3), lineWidth: 1))
+    }
+
+    private func scoreCard(_ r: BoardRound) -> some View {
+        let sprint = r.setup.length == 0
+        let done = r.result.attempts.count
+        let progress = sprint ? Double(secondsLeft) / BoardSetup.sprintSeconds : Double(done) / Double(max(1, r.setup.length))
+        return VStack(spacing: 12) {
+            ZStack {
+                Circle().stroke(Tokens.surfaceSubtle.color, lineWidth: 10)
+                Circle().trim(from: 0, to: max(0.001, min(1, progress)))
+                    .stroke(r.setup.exercise.hue.color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 0) {
+                    Text(sprint ? "\(secondsLeft)" : "\(min(done + 1, r.setup.length))").font(.display(30))
+                    Text(sprint ? "seconds" : "of \(r.setup.length)").font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+                }
+            }
+            .frame(width: 112, height: 112)
+            HStack(spacing: 0) {
+                miniMetric("\(r.result.score)", "points")
+                miniMetric("\(r.result.accuracy)%", "first try")
+                VStack(spacing: 1) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame.fill").foregroundStyle(r.streak >= 3 ? Tokens.hueTabs.color : Tokens.inkMuted.color)
+                        Text("\(r.streak)").font(.display(18))
+                    }
+                    Text("streak").font(.hub(11)).foregroundStyle(Tokens.inkMuted.color)
+                }.frame(maxWidth: .infinity)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .hubCard()
+    }
+
+    private func miniMetric(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value).font(.display(18)).monospacedDigit()
+            Text(label).font(.hub(11)).foregroundStyle(Tokens.inkMuted.color)
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func playMarks(_ r: BoardRound) -> [NeckMark] {
+        var marks: [NeckMark] = []
+        let flat = (r.prompt ?? settled)?.flat ?? false
+        func name(_ p: BoardPosition) -> String { BoardSpelling.name(p.midi, flat: flat, naming: naming) }
+        if let p = r.prompt {
+            if r.setup.exercise == .name { marks.append(NeckMark(row: p.target.row, fret: p.target.fret, style: .question)) }
+            if let root = p.root { marks.append(NeckMark(row: root.row, fret: root.fret, label: name(root), style: .root)) }
+            if r.setup.exercise == .every {
+                for a in r.answers where r.found.contains(a.key) { marks.append(NeckMark(row: a.row, fret: a.fret, label: name(a), style: .found)) }
+            }
+            if r.hintVisible {
+                for a in r.answers where !r.found.contains(a.key) { marks.append(NeckMark(row: a.row, fret: a.fret, style: .hint)) }
+            }
+        } else if let s = settled, let root = s.root {
+            marks.append(NeckMark(row: root.row, fret: root.fret, label: name(root), style: .root))
+        }
+        for p in reveal { marks.append(NeckMark(row: p.row, fret: p.fret, label: name(p), style: .found)) }
+        for w in wrongs { marks.append(NeckMark(row: w.row, fret: w.fret, style: .wrong)) }
+        return marks
+    }
+
+    private func nameButtons(_ r: BoardRound) -> some View {
+        let pcs = r.setup.zone.naturalsOnly ? Theory.naturals : Array(0..<12)
+        return HStack(spacing: 6) {
+            ForEach(pcs, id: \.self) { pc in
+                Button { respond(at: nil) { $0.respond(pitchClass: pc, at: now) } } label: {
+                    VStack(spacing: 0) {
+                        if Theory.naturals.contains(pc) || flats != nil {
+                            Text(BoardSpelling.name(pc, flat: flats ?? false, naming: naming)).font(.display(17))
+                        } else {
+                            Text(BoardSpelling.name(pc, flat: false, naming: naming)).font(.display(14))
+                            Text(BoardSpelling.name(pc, flat: true, naming: naming)).font(.display(14))
+                        }
+                    }
+                    .foregroundStyle(FretboardStyle.noteInk.color)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(FretboardStyle.pitches[pc].color, in: .rect(cornerRadius: Radius.md))
+                }
+                .buttonStyle(.plain)
+                .disabled(r.prompt == nil)
+                .opacity(r.prompt == nil ? 0.55 : 1)
+            }
+        }
+    }
+
+    private func trail(_ r: BoardRound) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Array(r.result.attempts.suffix(40).enumerated()), id: \.offset) { _, a in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(a.outcome == .correct ? Tokens.statusOK.color : a.outcome == .assisted ? Tokens.statusWarn.color : Tokens.statusDanger.color)
+                    .frame(width: 14, height: 14)
+            }
+            if r.setup.length > 0 {
+                ForEach(0..<max(0, r.setup.length - r.result.attempts.count), id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 3).fill(Tokens.surfaceSubtle.color).frame(width: 14, height: 14)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(r.result.hits) right of \(r.result.attempts.count)")
+    }
+
+    // MARK: Review
+
+    private func review(_ r: BoardRound) -> some View {
+        let result = r.result
+        let previous = history.first { $0.id != result.id && result.comparable(to: $0) && $0.date < result.date }
+        let spots = BoardWeakSpot.ranked(result.attempts)
+        let n = r.tuning.strings.count
+        var latest: [Int: BoardAttempt] = [:]
+        for a in result.attempts { latest[(n - a.string) * 64 + a.fret] = a }
+        let marks = latest.values.map { a in
+            NeckMark(row: n - a.string, fret: a.fret, label: BoardSpelling.name(a.midi, flat: flats ?? false, naming: naming), style: .outcome(a.outcome))
+        }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 22) {
+                VStack(alignment: .leading, spacing: 4) {
+                    eyebrow("Round complete · \(r.setup.exercise.title)")
+                    Text("\(result.score)").font(.display(54))
+                    Text("points").font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color)
+                }
+                Spacer()
+                bigMetric("\(result.accuracy)%", "right first time", Tokens.statusOK)
+                bigMetric(result.mean.map { String(format: "%.1f s", $0) } ?? "—", "per right answer", Tokens.hueToday)
+                bigMetric("\(result.bestStreak ?? 0)", "best streak", Tokens.hueTabs)
+                bigMetric(previous.map { String(format: "%+d", result.score - $0.score) } ?? "First", "vs last time", Tokens.hueStats)
+            }
+            .padding(20)
+            .background(r.setup.exercise.hue.color.opacity(0.08), in: .rect(cornerRadius: Radius.lg))
+            .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(r.setup.exercise.hue.color.opacity(0.3), lineWidth: 1))
+            FretNeck(tuning: r.tuning, zone: r.setup.zone, lastFret: neckFrets, lefty: lefty, marks: marks, naming: naming)
+                .padding(14).hubCard()
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(spots.isEmpty ? "Every position right first time." : "Positions to revisit").font(.hub(16, .semibold))
+                    ForEach(spots.prefix(5)) { s in
+                        HStack(spacing: 10) {
+                            notePill(s.midi, flat: flats ?? false, size: 15)
+                            Text("String \(s.string) · fret \(s.fret)").font(.hub(TypeScale.body))
+                            Spacer()
+                            Text("\(s.misses) of \(s.attempts) missed").font(.hub(TypeScale.small)).foregroundStyle(Tokens.inkMuted.color).monospacedDigit()
+                        }
+                    }
+                }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading).hubCard()
+                VStack(alignment: .leading, spacing: 10) {
+                    if !saved && handoffPhase == nil { Button("Save result") { save(result) } }
+                    PrimaryButton(title: "Play again") { start(r.setup, focus: nil) }
+                    if !spots.isEmpty {
+                        Button {
+                            let focus = spots.map { BoardPosition(row: n - $0.string, fret: $0.fret, midi: $0.midi) }
+                            start(r.setup, focus: focus)
+                        } label: { Label("Drill these \(spots.count)", systemImage: "scope") }
+                            .buttonStyle(.bordered).tint(Tokens.statusDanger.color)
+                    }
+                    Button("Change setup") { round = nil }.buttonStyle(.borderless)
+                }
+                .padding(18).frame(width: 260, alignment: .leading).hubCard()
+            }
+        }
+    }
+
+    private func bigMetric(_ value: String, _ label: String, _ hue: Token) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.display(26)).foregroundStyle(hue.color).monospacedDigit()
+            Text(label).font(.hub(12)).foregroundStyle(Tokens.inkMuted.color)
+        }
+        .frame(minWidth: 110, alignment: .leading)
+    }
+
+    // MARK: Small pieces
+
+    private func eyebrow(_ text: String) -> some View {
+        Text(text.uppercased()).font(.hub(11.5, .bold)).kerning(1.1).foregroundStyle(Tokens.inkMuted.color)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text).font(.hub(12, .semibold)).foregroundStyle(Tokens.inkMuted.color)
+    }
+
+    private func bigNote(_ midi: Int, flat: Bool) -> some View {
+        Text(BoardSpelling.name(midi, flat: flat, naming: naming))
+            .font(.display(64))
+            .foregroundStyle(FretboardStyle.noteInk.color)
+            .padding(.horizontal, 22).padding(.vertical, 2)
+            .background(FretboardStyle.pitches[midi % 12].color, in: .rect(cornerRadius: 18))
+    }
+
+    private func notePill(_ midi: Int, flat: Bool, size: CGFloat) -> some View {
+        Text(BoardSpelling.name(midi, flat: flat, naming: naming) + String(midi / 12 - 1))
+            .font(.display(size)).foregroundStyle(FretboardStyle.noteInk.color)
+            .padding(.horizontal, 10).padding(.vertical, 2)
+            .background(FretboardStyle.pitches[midi % 12].color, in: Capsule())
+    }
+
+    private func chip(_ title: String, sub: String? = nil, on: Bool, hue: Token, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title).font(.hub(13, .semibold))
+                if let sub { Text(sub).font(.hub(12)).opacity(0.75) }
+            }
+            .foregroundStyle(on ? Color.white : Tokens.inkPrimary.color)
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(Capsule().fill(on ? hue.color : Tokens.surfaceSubtle.color))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func row<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Text(title).font(.hub(TypeScale.small, .semibold)).foregroundStyle(Tokens.inkMuted.color).frame(width: 96, alignment: .leading)
+            content()
+        }
+    }
+
+    private func toggle(_ row: Int) {
+        var set = rows
+        if set.count == tuning.strings.count { set = [row] }
+        else if set.contains(row) { set.remove(row) } else { set.insert(row) }
+        if set.isEmpty || set.count == tuning.strings.count { rowsText = "" }
+        else { rowsText = set.sorted().map(String.init).joined(separator: ",") }
+    }
+
+    // MARK: Flow
+
+    private func start(_ s: BoardSetup, focus: [BoardPosition]?) {
+        saved = false; message = nil; flash = nil; wrongs = []; reveal = []; settled = nil
+        round = BoardRound(tuning: tuning, setup: s, boxes: boxes, flats: flats, focus: focus)
+        next()
+    }
+
     private func next() {
+        guard var r = round, !r.complete else { return }
+        wrongs = []; reveal = []; flash = nil; settled = nil
         gate = BoardPitchGate()
-        round?.next(at: now)
-        secondsLeft = Int(round?.level.seconds ?? 0)
+        r.next(at: now)
+        round = r
+        if let l = r.limit { secondsLeft = Int(l) }
+        token += 1
+        announce(r)
     }
-    private func finish(_ correct: Bool, at time: Double) {
-        guard round?.target != nil else { return }
-        round?.answer(correct: correct, at: time)
-        if let round, round.complete { stop(); save(round.result) }
+
+    private func announce(_ r: BoardRound) {
+        guard voice, handoffPhase == nil, let p = r.prompt else { return }
+        let latin = naming == .latin
+        let note = BoardSpelling.spoken(p.target.midi, flat: p.flat, naming: naming)
+        let n = r.tuning.strings.count
+        let text: String
+        switch r.setup.exercise {
+        case .notes: text = r.setup.askString ? "\(note). \(latin ? "Cuerda" : "String") \(n - p.target.row)" : note
+        case .name: text = "\(latin ? "Cuerda" : "String") \(n - p.target.row), \(latin ? "traste" : "fret") \(p.target.fret)"
+        case .every: text = (latin ? "Todos los " : "Every ") + note
+        case .intervals:
+            guard let root = p.root, let iv = p.interval else { return }
+            text = "\(iv.title) \(latin ? "sobre" : "above") \(BoardSpelling.spoken(root.midi, flat: p.flat, naming: naming))"
+        case .tab, .staff: return
+        }
+        BoardVoice.shared.say(text, latin: latin)
     }
+
+    private func respond(at position: BoardPosition?, _ act: (inout BoardRound) -> BoardFeedback) {
+        guard var r = round, let prompt = r.prompt else { return }
+        let answers = r.answers
+        let feedback = act(&r)
+        withAnimation(.easeOut(duration: 0.15)) { round = r }
+        switch feedback {
+        case .correct(let points):
+            flash = Flash(text: "Right  +\(points)", tone: .good)
+            playAnswer(position?.midi ?? prompt.target.midi)
+            settle(prompt, reveal: r.setup.exercise == .every ? [] : answers, delay: 0.55)
+        case .assisted:
+            flash = Flash(text: "Got it. It comes back in a few prompts.", tone: .warn)
+            playAnswer(position?.midi ?? prompt.target.midi)
+            settle(prompt, reveal: answers, delay: 0.9)
+        case .miss(let hint):
+            flash = Flash(text: hint ? "Look for the glowing spot." : "Not that one. Try again.", tone: .bad)
+            if let position { withAnimation(.easeOut(duration: 0.15)) { wrongs.append(position) } }
+        case .found(let left):
+            flash = Flash(text: "\(left) more to find", tone: .good)
+            playAnswer(position?.midi ?? prompt.target.midi)
+        case .step:
+            playAnswer(prompt.target.midi)
+            next()
+        case .ignored: break
+        }
+    }
+
+    private func settle(_ prompt: BoardPrompt, reveal shown: [BoardPosition], delay: Double) {
+        settled = prompt
+        withAnimation(.easeOut(duration: 0.15)) { reveal = shown }
+        guard let r = round else { return }
+        if r.complete { finishRound(); return }
+        guard autoplay, handoffPhase == nil else { return }
+        let t = token
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            if token == t, round?.prompt == nil, round?.complete == false { next() }
+        }
+    }
+
+    private func playAnswer(_ midi: Int) {
+        guard sound, round?.setup.input == .mouse, handoffPhase == nil else { return }
+        NotePlayer.shared.play([midi], voice: .steel, length: 1.0)
+    }
+
+    /// One task per prompt: counts down the clock and the sprint, a second at a time.
+    private func clock() async {
+        guard handoffPhase == nil else { return }
+        while !Task.isCancelled, let r = round, !r.complete {
+            let t = now
+            var left: Double
+            if r.setup.length == 0, let begin = r.roundStart {
+                left = begin + BoardSetup.sprintSeconds - t
+                if left <= 0 { endSprint(); return }
+            } else if let limit = r.limit, r.prompt != nil {
+                left = r.start + limit - t
+                if left <= 0 { timeUp(); return }
+            } else { return }
+            secondsLeft = Int(ceil(left))
+            try? await Task.sleep(for: .seconds(max(0.02, left - Double(secondsLeft - 1))))
+        }
+    }
+
+    private func timeUp() {
+        guard var r = round, let prompt = r.prompt else { return }
+        let answers = r.answers
+        r.timeout(at: now)
+        round = r
+        let shown = BoardSpelling.name(prompt.target.midi, flat: prompt.flat, naming: naming)
+        flash = Flash(text: r.setup.exercise == .name || r.setup.exercise == .staff ? "Time's up: it was \(shown)." : "Time's up. Here it is.", tone: .bad)
+        settle(prompt, reveal: answers, delay: 1.5)
+    }
+
+    private func endSprint() {
+        guard var r = round else { return }
+        r.end()
+        round = r
+        finishRound()
+    }
+
+    private func endRound() {
+        guard var r = round else { return }
+        if r.setup.length == 0 && !r.result.attempts.isEmpty {
+            r.end(); round = r; finishRound()
+        } else {
+            stop(); BoardVoice.shared.stop(); round = nil
+        }
+    }
+
+    private func finishRound() {
+        stop()
+        BoardVoice.shared.stop()
+        flash = nil
+        if let r = round, handoffPhase == nil, !r.result.attempts.isEmpty { save(r.result) }
+    }
+
     private func save(_ result: BoardResult) {
         do {
             try result.save(in: session.dataFolder)
+            history.removeAll { $0.id == result.id }
             history.insert(result, at: 0); saved = true; message = nil
         } catch { message = error.localizedDescription }
     }
-    private func feedbackSymbol(_ outcome: BoardAttempt.Outcome) -> FretboardCue.Symbol {
-        switch outcome {
-        case .correct: .hit
-        case .wrong: .position
-        case .timeout: .timeout
-        }
+
+    private func key(_ press: KeyPress) -> KeyPress.Result {
+        guard let r = round, !r.complete else { return .ignored }
+        if press.key == .space, r.prompt == nil { next(); return .handled }
+        guard r.setup.exercise == .name, r.prompt != nil, let ch = press.characters.lowercased().first,
+              let i = ["c", "d", "e", "f", "g", "a", "b"].firstIndex(of: String(ch)) else { return .ignored }
+        var pc = Theory.naturals[i]
+        if press.modifiers.contains(.shift) { pc = (pc + 1) % 12 }
+        respond(at: nil) { $0.respond(pitchClass: pc, at: now) }
+        return .handled
     }
-    private func feedback(_ last: BoardAttempt) -> String {
-        switch last.outcome {
-        case .correct: "Correct · +\(last.points) pts"
-        case .wrong: "Try this position"
-        case .timeout: "Time is up"
-        }
-    }
+
+    // MARK: Instrument
+
     private func setRange() {
         session.tuner.trainerLowestFrequency = tuning.frequencies(a4: session.tuner.a4).min()
     }
     private func listen() {
         listening = true; setRange()
         session.tuner.readingTap = { f, time in
-            guard let target = round?.target,
+            guard round?.prompt != nil, round?.setup.input == .instrument,
                   let midi = gate.ingest(f, a4: session.tuner.a4, at: time) else { return }
-            finish(midi == target.midi, at: time)
+            respond(at: nil) { $0.respond(midi: midi, at: time) }
         }
         session.acquireInput("fretboard")
     }
@@ -250,8 +916,36 @@ struct FretboardTrainer: View {
         session.tuner.trainerLowestFrequency = nil
         session.releaseInput("fretboard")
     }
-}
 
+    // MARK: Previews for docs
+
+    // The handoff renderer uses the same view and model with an isolated, unsaved round.
+    private func stageHandoff(_ phase: String) {
+        guard phase != "prepare" else { return }
+        let t = Tuning.defaultTuning(for: .guitar6)
+        let byPhase: [String: BoardExercise] = ["play": .intervals, "name": .name, "every": .every, "tab": .tab, "staff": .staff]
+        var s = BoardSetup(exercise: byPhase[phase] ?? .notes,
+                           zone: BoardZone(rows: Set(0..<6), lo: 0, hi: 7, naturalsOnly: true), length: 10)
+        s.limit = 8
+        var sample = BoardRound(tuning: t, setup: s, boxes: [:], flats: false, seed: 7)
+        for i in 0..<(phase == "review" ? 10 : 4) {
+            sample.next(at: Double(i * 10))
+            if i % 4 == 3, let wrong = sample.setup.zone.allPositions(t).first(where: { !sample.answers.contains($0) }) {
+                _ = sample.respond(position: wrong, at: Double(i * 10) + 1)
+            }
+            if s.exercise == .every { for a in sample.answers.dropLast() { _ = sample.respond(position: a, at: 1) } ; continue }
+            if let a = sample.answers.first { _ = sample.respond(position: a, at: Double(i * 10) + 2 + Double(i % 3)) }
+        }
+        if s.exercise == .every {
+            if let a = sample.answers.first { _ = sample.respond(position: a, at: now - 1) }
+            return round = sample
+        }
+        if !sample.complete { sample.next(at: now - 2); secondsLeft = 6 }
+        saved = sample.complete
+        history = sample.complete ? [sample.result] : []
+        round = sample
+    }
+}
 
 // Used by sh-preview to capture the three real screens in both appearances.
 public struct FretboardHandoffScreen: View {
