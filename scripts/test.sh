@@ -18,4 +18,7 @@ for pkg in AudioCore ReaderCore; do
     (cd "app/Packages/$pkg" && swift test --filter Performance 2>&1 | grep -E 'Test run with|✘' | tail -2)
   fi
 done
+echo "== swift test (app)"
+(cd app && swift test 2>&1 | grep -E 'Test run with|✘' | tail -4)
+(cd app && swift test >/dev/null 2>&1)
 echo "All tests passed."

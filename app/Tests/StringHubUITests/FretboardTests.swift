@@ -167,6 +167,74 @@ import AudioCore
         #expect(r.result.attempts.count == 1)
     }
 
+    @Test func everyPositionOnTheInstrumentGoesStringByString() throws {
+        var r = BoardRound(tuning: tuning, setup: setup(.every, hi: 12), boxes: [:], flats: false, seed: 3)
+        r.next(at: 0)
+        let total = r.answers.count
+        let first = try #require(r.everyNext)
+        #expect(r.answers.allSatisfy { first.row <= $0.row })
+        #expect(r.respond(midi: first.midi + 12, at: 1) == .miss(hint: false)) // Right name, wrong octave.
+        var t = 2.0
+        while let next = r.everyNext {
+            _ = r.respond(midi: next.midi, at: t); t += 1
+        }
+        #expect(r.found.count == total || r.prompt == nil)
+        #expect(r.result.attempts.count == 1)
+    }
+
+    @Test func pitchGateTakesNewNotesWithoutAPause() {
+        var g = BoardPitchGate()
+        let e2 = 82.41, a2 = 110.0
+        #expect(g.ingest(e2, a4: 440, at: 0) == nil)
+        #expect(g.ingest(e2, a4: 440, at: 0.12) == 40)
+        #expect(g.ingest(e2, a4: 440, at: 0.5) == nil)   // Still ringing: not a second answer.
+        #expect(g.ingest(a2, a4: 440, at: 0.6) == nil)
+        #expect(g.ingest(a2, a4: 440, at: 0.72) == 45)   // A new pitch counts once it holds.
+        #expect(g.ingest(nil, a4: 440, at: 0.9) == nil)
+        #expect(g.ingest(a2, a4: 440, at: 1.0) == nil)
+        #expect(g.ingest(a2, a4: 440, at: 1.12) == 45)   // The same pitch again after a pause.
+    }
+
+    @Test func learningPathStartsWithTwoNotesAndEndsOnTheClock() throws {
+        let steps = BoardPath.steps(strings: 6)
+        #expect(BoardPath.zone(steps[0]).positions(tuning).map(\.midi) == [40, 41]) // E and F on the low string.
+        #expect(steps.first?.seconds == nil && steps.last?.seconds == 3)
+        #expect(steps.map(\.rows) == steps.map(\.rows).sorted())
+        var s = BoardPath.setup(step: 0, tuning: tuning, exercise: .notes, input: .instrument)
+        #expect(s.stage == BoardPath.base + 1 && s.length == BoardRound.length)
+        var r = BoardRound(tuning: tuning, setup: s, boxes: [:], flats: false, seed: 9)
+        for i in 0..<BoardRound.length {
+            r.next(at: Double(i * 10))
+            let p = try #require(r.prompt)
+            _ = r.respond(midi: p.target.midi, at: Double(i * 10) + 1)
+        }
+        #expect(BoardPath.current(history: [r.result], tuning: tuning, input: .instrument, exercise: .notes) == 1)
+        #expect(BoardPath.current(history: [r.result], tuning: tuning, input: .mouse, exercise: .notes) == 0)
+        s.stage = 0
+        #expect(BoardPath.label(steps[0], tuning: tuning) == "E, F on string 6")
+    }
+
+    @Test func earLicksArePlayedBackNoteByNote() throws {
+        var s = setup(.ear, hi: 12)
+        s.earNotes = 4
+        s.input = .instrument
+        var r = BoardRound(tuning: tuning, setup: s, boxes: [:], flats: false, seed: 5)
+        r.next(at: 0)
+        let lick = r.phrase
+        #expect(lick.count >= 2 && lick.count <= 4)
+        #expect(r.respond(midi: lick[0].midi + 12, at: 0.5) == .miss(hint: false)) // Octave counts.
+        for (i, n) in lick.enumerated() {
+            if i > 0 { r.next(at: Double(i)) }
+            #expect(r.prompt?.target == n)
+            _ = r.respond(midi: n.midi, at: Double(i) + 0.5)
+        }
+        #expect(r.result.attempts.count == lick.count)
+        s.earNotes = 2
+        var iv = BoardRound(tuning: tuning, setup: s, boxes: [:], flats: false, seed: 6)
+        iv.next(at: 0)
+        #expect(iv.phrase.count == 2 && iv.phrase[0].midi != iv.phrase[1].midi && abs(iv.phrase[0].midi - iv.phrase[1].midi) <= 12)
+    }
+
     @Test func nameTheNoteByPitchClass() throws {
         var r = BoardRound(tuning: tuning, setup: setup(.name), boxes: [:], flats: true, seed: 4)
         r.next(at: 0)

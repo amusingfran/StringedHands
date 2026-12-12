@@ -24,6 +24,9 @@ struct SessionToolbar: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar(removing: .title)
+            // An opaque bar: on macOS 26 a clear one lets page titles scroll under the breadcrumb and overlap it.
+            .toolbarBackground(Tokens.surfaceCanvas.color, for: .windowToolbar)
+            .toolbarBackground(.visible, for: .windowToolbar)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     context.padding(.leading, 6)

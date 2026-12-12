@@ -4,7 +4,7 @@ import StringHubDesign
 
 enum BoardInput: String, Codable, CaseIterable { case mouse = "Mouse", instrument = "Instrument" }
 
-/// The six games. Raw values are what rounds store on disk: the first and the fourth keep the names
+/// The seven games. Raw values are what rounds store on disk: the first and the fourth keep the names
 /// version 1 wrote.
 enum BoardExercise: String, Codable, CaseIterable, Identifiable {
     case notes = "Note locations"
@@ -13,6 +13,7 @@ enum BoardExercise: String, Codable, CaseIterable, Identifiable {
     case intervals = "Chord tones"
     case tab = "Read tab"
     case staff = "Read notation"
+    case ear = "Play it back"
 
     var id: String { rawValue }
 
@@ -24,6 +25,7 @@ enum BoardExercise: String, Codable, CaseIterable, Identifiable {
         case .intervals: "Intervals"
         case .tab: "Read tab"
         case .staff: "Read notation"
+        case .ear: "Play it back"
         }
     }
 
@@ -35,6 +37,7 @@ enum BoardExercise: String, Codable, CaseIterable, Identifiable {
         case .intervals: "Build an interval above a root."
         case .tab: "Read a tab phrase and play it."
         case .staff: "Read the staff, find the exact pitch."
+        case .ear: "Hear a note, interval or lick. Play it back."
         }
     }
 
@@ -46,6 +49,7 @@ enum BoardExercise: String, Codable, CaseIterable, Identifiable {
         case .intervals: "arrow.up.forward"
         case .tab: "list.number"
         case .staff: "music.quarternote.3"
+        case .ear: "ear"
         }
     }
 
@@ -57,11 +61,18 @@ enum BoardExercise: String, Codable, CaseIterable, Identifiable {
         case .intervals: Tokens.hueStats
         case .tab: Tokens.hueTabs
         case .staff: Tokens.hueRoutines
+        case .ear: Tokens.hueTools
         }
     }
 
+    /// Games shown in the trainer. "Play it back" (ear training) is built and tested but held for version 2.0.
+    static let shown: [Self] = allCases.filter { $0 != .ear }
+
+    /// Prompts that come in phrases, one note at a time.
+    var phrased: Bool { self == .tab || self == .ear }
+
     /// Playing a note can't tell which string it came from, nor answer "which note is this?".
-    var allowsInstrument: Bool { self != .every && self != .name }
+    var allowsInstrument: Bool { self != .name }
 }
 
 enum BoardInterval: Int, Codable, CaseIterable {
@@ -160,6 +171,69 @@ struct BoardLevel {
     }
 }
 
+/// The learning path: two notes on the lowest string, then more frets, more strings, all twelve notes,
+/// and last a clock that gets shorter. Stages are stored as 100 + step so they never meet version 1 levels.
+struct BoardPath {
+    struct Step: Equatable {
+        let rows: Int
+        let hi: Int
+        let naturals: Bool
+        let seconds: Double?
+    }
+
+    static let base = 100
+    static let passing = 8 // First-try answers out of `BoardRound.length`.
+
+    static func steps(strings n: Int) -> [Step] {
+        var out = [Step(rows: 1, hi: 1, naturals: true, seconds: nil), Step(rows: 1, hi: 3, naturals: true, seconds: nil),
+                   Step(rows: 1, hi: 5, naturals: true, seconds: nil), Step(rows: 1, hi: 12, naturals: true, seconds: nil),
+                   Step(rows: 2, hi: 5, naturals: true, seconds: nil)]
+        if n >= 2 { out.append(Step(rows: 2, hi: 12, naturals: true, seconds: nil)) }
+        for r in stride(from: 3, through: n, by: 1) { out.append(Step(rows: r, hi: 12, naturals: true, seconds: nil)) }
+        out += [Step(rows: n, hi: 12, naturals: false, seconds: nil), Step(rows: n, hi: 12, naturals: true, seconds: 8),
+                Step(rows: n, hi: 12, naturals: false, seconds: 5), Step(rows: n, hi: 12, naturals: false, seconds: 3)]
+        return out.filter { $0.rows <= n }
+    }
+
+    static func zone(_ s: Step) -> BoardZone { BoardZone(rows: Set(0..<s.rows), lo: 0, hi: s.hi, naturalsOnly: s.naturals) }
+
+    static func label(_ s: Step, tuning: Tuning, naming: NoteNaming = .anglo) -> String {
+        let n = tuning.strings.count
+        let where_: String
+        if s.rows == 1 {
+            let notes = zone(s).positions(tuning).map { BoardSpelling.name($0.midi, flat: false, naming: naming) }
+            where_ = notes.count <= 4 ? notes.joined(separator: ", ") + " on string \(n)" : "String \(n), frets 0–\(s.hi)"
+        } else {
+            where_ = s.rows == n ? "Every string, frets 0–\(s.hi)" : "\(s.rows) lowest strings, frets 0–\(s.hi)"
+        }
+        var out = where_ + (s.naturals ? "" : ", all 12 notes")
+        if let sec = s.seconds { out += ", \(Int(sec)) s clock" }
+        return out
+    }
+
+    /// Steps passed in earlier rounds of this game, tuning and input.
+    static func passed(history: [BoardResult], tuning: Tuning, input: BoardInput, exercise: BoardExercise) -> Set<Int> {
+        Set(history.filter {
+            $0.tuning == tuning && $0.input == input && $0.mode == exercise && $0.stage > base
+                && $0.attempts.count >= BoardRound.length && $0.hits >= passing
+        }.map { $0.stage - base - 1 })
+    }
+
+    /// The first step not passed yet (0-based), or the last step once all are passed.
+    static func current(history: [BoardResult], tuning: Tuning, input: BoardInput, exercise: BoardExercise) -> Int {
+        let done = passed(history: history, tuning: tuning, input: input, exercise: exercise)
+        let all = steps(strings: tuning.strings.count)
+        return all.indices.first { !done.contains($0) } ?? all.count - 1
+    }
+
+    static func setup(step i: Int, tuning: Tuning, exercise: BoardExercise, input: BoardInput) -> BoardSetup {
+        let s = steps(strings: tuning.strings.count)[i]
+        var out = BoardSetup(exercise: exercise, zone: zone(s), input: input, length: BoardRound.length, limit: s.seconds)
+        out.stage = base + i + 1
+        return out
+    }
+}
+
 struct BoardAttempt: Codable {
     enum Outcome: String, Codable { case correct, wrong, timeout, assisted }
     let string: Int
@@ -199,7 +273,12 @@ struct BoardResult: Codable, Identifiable {
         return attempts.filter { $0.outcome == .correct }.reduce(0) { $0 + $1.seconds } / Double(hits)
     }
     var setting: String {
-        config ?? (stage > 0 ? BoardLevel(strings: tuning.strings.count, stage: stage).label + " (guided)" : "")
+        if let config { return config }
+        let steps = BoardPath.steps(strings: tuning.strings.count)
+        if stage > BoardPath.base, stage - BoardPath.base <= steps.count {
+            return "Path step \(stage - BoardPath.base) · " + BoardPath.label(steps[stage - BoardPath.base - 1], tuning: tuning)
+        }
+        return stage > 0 ? BoardLevel(strings: tuning.strings.count, stage: stage).label + " (guided)" : ""
     }
 
     static func directory(_ root: URL) -> URL { root.appending(path: "Journal/Fretboard") }
@@ -299,6 +378,8 @@ struct BoardSetup: Equatable {
     var askString = true
     var intervals: [BoardInterval] = BoardInterval.chordTones
     var stage = 0
+    /// "Play it back": 1 note, 2 (an interval) or 3–4 (a lick).
+    var earNotes = 1
 
     static let sprintSeconds = 60.0
 
@@ -308,6 +389,7 @@ struct BoardSetup: Equatable {
         if let limit { parts.append("\(Int(limit)) s each") }
         if exercise == .notes { parts.append(askString ? "on a given string" : "anywhere") }
         if exercise == .intervals { parts.append(intervals.count == BoardInterval.chordTones.count ? "chord tones" : "all intervals") }
+        if exercise == .ear { parts.append(earNotes == 1 ? "single notes" : earNotes == 2 ? "intervals" : "\(earNotes)-note licks") }
         return parts.joined(separator: " · ")
     }
 }
@@ -392,7 +474,7 @@ struct BoardRound {
         found = []
         let flat = flats ?? Bool.random(using: &rng)
         start = now
-        if setup.exercise == .tab, phraseStep < phrase.count {
+        if setup.exercise.phrased, phraseStep < phrase.count {
             prompt = BoardPrompt(target: phrase[phraseStep], flat: flat)
             return
         }
@@ -411,6 +493,10 @@ struct BoardRound {
             prompt = BoardPrompt(target: position, flat: flat)
         case .tab:
             phrase = makePhrase(from: position)
+            phraseStep = 0
+            prompt = BoardPrompt(target: phrase[0], flat: flat)
+        case .ear:
+            phrase = setup.earNotes == 2 ? makeInterval(from: position) : setup.earNotes > 2 ? makePhrase(from: position, count: setup.earNotes) : [position]
             phraseStep = 0
             prompt = BoardPrompt(target: phrase[0], flat: flat)
         default:
@@ -444,15 +530,21 @@ struct BoardRound {
     }
 
     /// Four notes that move like a line: neighbouring strings, at most two frets apart.
-    private mutating func makePhrase(from first: BoardPosition) -> [BoardPosition] {
+    private mutating func makePhrase(from first: BoardPosition, count: Int = 4) -> [BoardPosition] {
         var out = [first]
-        while out.count < 4 {
+        while out.count < count {
             let prev = out[out.count - 1]
             let steps = pool.filter { abs($0.row - prev.row) <= 1 && abs($0.fret - prev.fret) <= 2 && $0 != prev }
             guard let step = steps.randomElement(using: &rng) else { break }
             out.append(step)
         }
         return out
+    }
+
+    /// Two different pitches no more than an octave apart.
+    private mutating func makeInterval(from first: BoardPosition) -> [BoardPosition] {
+        let seconds = pool.filter { $0.midi != first.midi && abs($0.midi - first.midi) <= 12 }
+        return [first] + (seconds.randomElement(using: &rng).map { [$0] } ?? [])
     }
 
     // MARK: Answers
@@ -466,7 +558,7 @@ struct BoardRound {
             return zone.filter { $0.midi % 12 == p.pitchClass && (!setup.askString || $0.row == p.target.row) }
         case .name, .tab: return [p.target]
         case .every, .intervals: return zone.filter { $0.midi % 12 == p.pitchClass && $0 != p.root }
-        case .staff: return zone.filter { $0.midi == p.target.midi }
+        case .staff, .ear: return zone.filter { $0.midi == p.target.midi }
         }
     }
 
@@ -488,10 +580,20 @@ struct BoardRound {
         return pitchClass == p.pitchClass ? settle(at: now, position: p.target) : miss()
     }
 
-    /// A note from the instrument: the octave matters when the prompt shows one (tab, staff).
+    /// "Every position" on the instrument goes string by string, low string first,
+    /// because a played note can't tell which string it came from.
+    var everyNext: BoardPosition? {
+        answers.filter { !found.contains($0.key) }.min { ($0.row, $0.fret) < ($1.row, $1.fret) }
+    }
+
+    /// A note from the instrument: the octave matters when the prompt shows one (tab, staff, every).
     mutating func respond(midi: Int, at now: Double) -> BoardFeedback {
         guard let p = prompt, !complete else { return .ignored }
-        let exact = setup.exercise == .tab || setup.exercise == .staff
+        if setup.exercise == .every {
+            guard let next = everyNext else { return .ignored }
+            return midi == next.midi ? respond(position: next, at: now) : miss()
+        }
+        let exact = setup.exercise == .tab || setup.exercise == .staff || setup.exercise == .ear
         let ok = exact ? midi == p.target.midi : midi % 12 == p.pitchClass
         return ok ? settle(at: now, position: p.target) : miss()
     }
@@ -531,7 +633,7 @@ struct BoardRound {
         // "Find the note" anywhere: credit the position actually found.
         let place = setup.exercise == .notes && !setup.askString ? position : p.target
         let points = record(outcome, place, elapsed: elapsed)
-        if setup.exercise == .tab, !phrase.isEmpty { return .step(remaining: phrase.count - phraseStep) }
+        if setup.exercise.phrased, !phrase.isEmpty { return .step(remaining: phrase.count - phraseStep) }
         return outcome == .correct ? .correct(points: points) : .assisted
     }
 
@@ -555,7 +657,7 @@ struct BoardRound {
                                      outcome: outcome, seconds: elapsed, points: points, interval: prompt?.interval,
                                      misses: misses))
         result.bestStreak = bestStreak
-        if setup.exercise == .tab, !phrase.isEmpty {
+        if setup.exercise.phrased, !phrase.isEmpty {
             phraseStep += 1
             if phraseStep >= phrase.count || complete { phrase = []; phraseStep = 0 }
         }
@@ -571,14 +673,17 @@ struct BoardPitchGate {
     private var released = false
     private var candidate: Int?
     private var since = 0.0
+    private var last: Int?
 
     mutating func ingest(_ frequency: Double?, a4: Double, at now: Double) -> Int? {
         guard let frequency else { released = true; candidate = nil; return nil }
-        guard released, let reading = NoteMapper.reading(frequency: frequency, a4: a4),
-              abs(reading.cents) <= 35 else { candidate = nil; return nil }
+        guard let reading = NoteMapper.reading(frequency: frequency, a4: a4),
+              abs(reading.cents) <= 40 else { candidate = nil; return nil }
         if candidate != reading.midi { candidate = reading.midi; since = now }
-        guard now - since >= 0.1 else { return nil }
+        // A new pitch counts once it holds; the same pitch again needs a pause first.
+        guard now - since >= 0.1, released || reading.midi != last else { return nil }
         released = false
+        last = reading.midi
         return reading.midi
     }
 }

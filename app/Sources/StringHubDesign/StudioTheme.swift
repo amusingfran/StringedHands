@@ -41,7 +41,7 @@ public enum StudioTheme: String, CaseIterable, Identifiable, Codable, Sendable {
         case .loftParade: Finish(0xFFF7F9,0xFAE5EF,0xF1D3E3,0xFFFCF5,0x361B39,0x67445C,0x922253,0x00666A)
         case .orbitVelvet: Finish(0x160F29,0x261B40,0x382C56,0x201731,0xFBF3FF,0xCCBBDF,0xD6A9FF,0x79E6D5)
         case .tokenFever: Finish(0x171310,0x29221E,0x3B3027,0x211A16,0xFFF6D6,0xDDC6A9,0xFFDC52,0xFF93B5)
-        case .dialUp: Finish(0xFFFFFF,0xD4D0C8,0xC0C0C0,0xFFFFE1,0x000000,0x333333,0x0A246A,0xCC0099)
+        case .dialUp: Finish(0xFFFFFF,0xD4D0C8,0xC0C0C0,0xFFFFE1,0x000000,0x333333,0x0A246A,0x7A005A)
         case .midnight: Finish(0x001F3F,0x003366,0x004080,0x062746,0xF0F7FF,0xB8D4EB,0x94CAFF,0x78DDFF)
         }
     }
@@ -95,9 +95,9 @@ public enum StudioTheme: String, CaseIterable, Identifiable, Codable, Sendable {
 
     /// Hyperlink blue, visited purple and the loud basics of 2003, each AA on white.
     private static let dialUpHues: [String: UInt32] = [
-        "hue-today": 0x0000EE, "hue-routines": 0xCC0000, "hue-tabs": 0x8A5A00, "hue-methods": 0x007A00,
-        "hue-videos": 0xCC0099, "hue-stats": 0x551A8B, "status-ok": 0x007A00, "status-warn": 0xA84300,
-        "loop-region": 0xA84300, "status-danger": 0xCC0000,
+        "hue-today": 0x0000EE, "hue-routines": 0x990000, "hue-tabs": 0x6B4400, "hue-methods": 0x005A00,
+        "hue-videos": 0x7A005A, "hue-stats": 0x551A8B, "status-ok": 0x005A00, "status-warn": 0x7F3200,
+        "loop-region": 0xA84300, "status-danger": 0x990000,
     ]
 
     /// Whether the window shows Dial-up 2003 now. Thread-safe; SwiftUI views that read it follow theme changes.
