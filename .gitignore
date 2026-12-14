@@ -30,3 +30,8 @@ build/
 /docs/reference/*.png
 /docs/design/themes/*
 !/docs/design/themes/overview.png
+# Internal design notes and press material (kept locally, not part of the product repo)
+/docs/media/
+/docs/design/
+/docs/reference/
+/docs/ENTRENADOR_DIAPASON.md
