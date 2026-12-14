@@ -9,10 +9,6 @@
   Gratis, sin cuenta y sin suscripción. Tus datos son tuyos.
 </p>
 
-<p align="center">
-  <a href="https://github.com/sponsors/amusingfran">Apoya el proyecto en GitHub Sponsors</a>
-</p>
-
 ![Home](docs/screenshots/home.png)
 
 ## Qué hace
@@ -64,7 +60,7 @@ Requisitos: Xcode 27 (o las Command Line Tools con Swift 6) y Rust estable con [
 `./scripts/test.sh` corre todas las pruebas y `./scripts/make-dmg.sh` arma el DMG. Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
 
 ## Apoya el proyecto
-Stringed Hands es gratis y lo seguirá siendo. Si te sirve, puedes apoyarlo en [GitHub Sponsors](https://github.com/sponsors/amusingfran). El primer objetivo es pagar la cuenta de desarrollador de Apple para firmar la app, y que se abra sin pasar por «Abrir de todos modos».
+Si Stringed Hands te resulta útil, puedes apoyar su desarrollo en [GitHub Sponsors](https://github.com/sponsors/amusingfran). ¡Gracias!
 
 ## Licencia
 Stringed Hands se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan las suyas:
