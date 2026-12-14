@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-/// Identificador estable de un PDF por contenido (no por ruta): tamaño + primeros y últimos 64 KB.
+/// Stable identifier of a PDF by content (not by path): size + first and last 64 KB.
 public enum DocumentID {
     public static func hash(of url: URL) -> String? {
         guard let fh = try? FileHandle(forReadingFrom: url) else { return nil }
@@ -20,7 +20,7 @@ public enum DocumentID {
     }
 }
 
-/// Marcas tipo dedo (a–z, A–Z) persistidas en un JSON por documento, fuera del PDF.
+/// Finger-style marks (a–z, A–Z) persisted in a JSON file per document, outside the PDF.
 public struct MarkStore {
     public private(set) var marks: [String: Location] = [:]
     private let fileURL: URL
@@ -41,7 +41,7 @@ public struct MarkStore {
 
     public subscript(key: String) -> Location? { marks[key] }
 
-    /// Relee el JSON: otra ventana con el mismo PDF puede haber añadido marcas.
+    /// Re-reads the JSON: another window with the same PDF may have added marks.
     public mutating func refresh() { marks = Self.read(fileURL) }
 
     private static func read(_ url: URL) -> [String: Location] {
@@ -53,7 +53,7 @@ public struct MarkStore {
     @discardableResult
     public mutating func set(_ key: String, _ loc: Location) -> Bool {
         guard Self.isValidKey(key) else { return false }
-        refresh()                      // fusiona con lo que escribieron otras ventanas
+        refresh()                      // merges with what other windows wrote
         marks[key] = loc
         return save()
     }

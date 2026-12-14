@@ -1,10 +1,10 @@
 import Foundation
 
 public enum Block: Sendable {
-    case p(String)                    // párrafo
+    case p(String)                    // paragraph
     case bullet(String)
     case h2(String)
-    case key(String, String)          // atajo, descripción
+    case key(String, String)          // shortcut, description
     case tip(String)
 }
 
@@ -13,7 +13,7 @@ public struct TutorialSection: Sendable {
     public let blocks: [Block]
 }
 
-/// Contenido del tutorial (en español). Los atajos deben coincidir con los del menú de la app.
+/// Tutorial content (in Spanish). The shortcuts must match the app's menu.
 public enum TutorialContent {
     public static let title = "Reader"
     public static let subtitle = "Tutorial de uso"

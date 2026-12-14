@@ -9,7 +9,7 @@ import ReaderKit
         #expect(SidebarPreferences.initialMode(stored: nil, hasOutline: true) == .outline)
         #expect(SidebarPreferences.initialMode(stored: nil, hasOutline: false) == .thumbnails)
         #expect(SidebarPreferences.initialMode(stored: .thumbnails, hasOutline: true) == .thumbnails)
-        #expect(SidebarPreferences.initialMode(stored: .outline, hasOutline: false) == .thumbnails)   // sin índice, no hay nada que mostrar
+        #expect(SidebarPreferences.initialMode(stored: .outline, hasOutline: false) == .thumbnails)   // no index, nothing to show
         #expect(SidebarPreferences.initialMode(stored: .outline, hasOutline: true) == .outline)
     }
 
@@ -22,6 +22,6 @@ import ReaderKit
         p.stored = .thumbnails
         #expect(SidebarPreferences(defaults: d).stored == .thumbnails)
         d.set("basura", forKey: "sidebarMode")
-        #expect(SidebarPreferences(defaults: d).stored == nil)                // valor inválido se ignora
+        #expect(SidebarPreferences(defaults: d).stored == nil)                // an invalid value is ignored
     }
 }

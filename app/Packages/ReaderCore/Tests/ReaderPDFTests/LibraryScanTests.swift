@@ -92,7 +92,7 @@ import CoreText
     }
 
     @Test @MainActor func noCalibreCoverMeansNoImage() async throws {
-        // Sin cover.jpg no se renderiza la página 1: la interfaz dibuja una tarjeta tipográfica.
+        // Without cover.jpg page 1 isn't rendered: the interface draws a typographic card.
         let r = try tmp(); defer { try? FileManager.default.removeItem(at: r) }
         let pdf = makePDF(r.appendingPathComponent("x.pdf"))
         let cr = CoverRenderer(directory: r.appendingPathComponent("covers"))
@@ -109,11 +109,11 @@ import CoreText
         #expect(img.width == 120 && img.height == 180)
         let file = dir.appendingPathComponent("abc-120.jpg")
         #expect(FileManager.default.fileExists(atPath: file.path))
-        // Segunda petición: sirve de memoria aunque el disco y el PDF desaparezcan.
+        // Second request: served from memory even if the disk and the PDF disappear.
         try FileManager.default.removeItem(at: file); try FileManager.default.removeItem(at: pdf)
         try FileManager.default.removeItem(at: r.appendingPathComponent("cover.jpg"))
         #expect(await fetch(cr, pdf, id: "abc", px: 120)?.width == 120)
-        // Tras purge, sin disco ni PDF no hay portada.
+        // After purge, with no disk or PDF there is no cover.
         cr.purge()
         #expect(await fetch(cr, pdf, id: "abc", px: 120) == nil)
     }
@@ -177,7 +177,7 @@ import CoreText
         makeScanLike(r.appendingPathComponent("text.pdf"), text: true)
         #expect(try #require(PDFInfoReader.readFull(r.appendingPathComponent("scan.pdf"))).scanned == true)
         #expect(try #require(PDFInfoReader.readFull(r.appendingPathComponent("text.pdf"))).scanned == false)
-        // Solo dibujos vectoriales (sin fuentes ni imágenes): no hay datos.
+        // Vector drawings only (no fonts or images): no data.
         #expect(try #require(PDFInfoReader.readFull(makePDF(r.appendingPathComponent("v.pdf")))).scanned == nil)
     }
 }

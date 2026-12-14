@@ -14,7 +14,7 @@ pub struct Cursor {
     pub band_w: f32,
     pub top: f32,
     pub bottom: f32,
-    /// 1-based pulse in the bar, for "Compás 14, tiempo 2".
+    /// 1-based pulse in the bar, for "Bar 14, beat 2".
     pub pulse: u32,
 }
 

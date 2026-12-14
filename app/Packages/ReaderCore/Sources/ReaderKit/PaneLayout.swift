@@ -1,6 +1,6 @@
 import Foundation
 
-/// Disposición de paneles de una ventana: uno o dos, con uno activo. Lógica pura (sin UI).
+/// Pane layout of a window: one or two, with one active. Pure logic (no UI).
 public struct PaneLayout: Equatable {
     public private(set) var count: Int = 1
     public private(set) var active: Int = 0
@@ -9,7 +9,7 @@ public struct PaneLayout: Equatable {
 
     public var isSplit: Bool { count == 2 }
 
-    /// 1 -> 2. El panel nuevo (índice 1) queda activo. false si ya hay dos.
+    /// 1 -> 2. The new pane (index 1) becomes active. false if there are already two.
     @discardableResult
     public mutating func split() -> Bool {
         guard count == 1 else { return false }
@@ -17,7 +17,7 @@ public struct PaneLayout: Equatable {
         return true
     }
 
-    /// Cierra el panel `index`. El que queda pasa a ser el 0 y queda activo. false con un solo panel o índice inválido.
+    /// Closes pane `index`. The remaining one becomes 0 and active. false with a single pane or an invalid index.
     @discardableResult
     public mutating func close(_ index: Int) -> Bool {
         guard count == 2, (0..<count).contains(index) else { return false }
@@ -25,7 +25,7 @@ public struct PaneLayout: Equatable {
         return true
     }
 
-    /// Activa un panel. false si el índice no existe o ya era el activo.
+    /// Activates a pane. false if the index doesn't exist or was already active.
     @discardableResult
     public mutating func activate(_ index: Int) -> Bool {
         guard (0..<count).contains(index), index != active else { return false }
@@ -33,7 +33,7 @@ public struct PaneLayout: Equatable {
         return true
     }
 
-    /// Alterna entre paneles y devuelve el activo; con un panel devuelve 0.
+    /// Toggles between panes and returns the active one; with one pane returns 0.
     public mutating func focusNext() -> Int {
         if count > 1 { active = (active + 1) % count }
         return active

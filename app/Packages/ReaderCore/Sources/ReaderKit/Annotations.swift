@@ -35,7 +35,7 @@ public struct AnnotationRecord: Codable, Equatable, Identifiable, Sendable {
 public struct AnnotationSettings: Codable, Equatable, Sendable {
     public var colors: [String: RGBA]
     public var recent: [RGBA]
-    /// Colores fijados por el usuario (sin opacidad: esa es de cada herramienta).
+    /// Colours pinned by the user (no opacity: that belongs to each tool).
     public var favorites: [RGBA]
     public static let recentLimit = 8
     public static let favoriteLimit = 16
@@ -44,7 +44,7 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
         self.colors = colors; self.recent = recent; self.favorites = favorites
     }
 
-    // Los ajustes guardados antes de existir los favoritos no tienen esa clave: se leen igual.
+    // Settings saved before favourites existed don't have that key: they still load.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         colors = try c.decode([String: RGBA].self, forKey: .colors)
@@ -55,7 +55,7 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
     private static func sameHue(_ a: RGBA, _ b: RGBA) -> Bool { abs(a.r - b.r) < 0.01 && abs(a.g - b.g) < 0.01 && abs(a.b - b.b) < 0.01 }
     public func isFavorite(_ c: RGBA) -> Bool { favorites.contains { Self.sameHue($0, c) } }
 
-    /// Añade un favorito (sin duplicar el mismo tono; el más nuevo va primero). false si ya estaba o no cabe.
+    /// Adds a favourite (no duplicate of the same hue; the newest goes first). false if it was already there or doesn't fit.
     @discardableResult
     public mutating func addFavorite(_ c: RGBA) -> Bool {
         guard !isFavorite(c), favorites.count < Self.favoriteLimit else { return false }
@@ -76,7 +76,7 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
 
     public mutating func setColor(_ c: RGBA, for kind: AnnotationKind) { colors[kind.rawValue] = c }
 
-    /// Añade a "recientes" sin duplicar el mismo tono (la opacidad no cuenta) y con tope.
+    /// Adds to "recents" without duplicating the same hue (opacity doesn't count), with a cap.
     public mutating func pushRecent(_ c: RGBA) {
         recent.removeAll { abs($0.r - c.r) < 0.01 && abs($0.g - c.g) < 0.01 && abs($0.b - c.b) < 0.01 }
         recent.insert(c, at: 0)
@@ -96,7 +96,7 @@ public struct AnnotationSettingsStore {
     public func save(_ s: AnnotationSettings) { defaults.set(try? JSONEncoder().encode(s), forKey: Self.key) }
 }
 
-// MARK: - Almacén por documento (JSON aparte; el PDF original no se toca)
+// MARK: - Per-document store (separate JSON; the original PDF is never touched)
 
 public struct AnnotationStore {
     public private(set) var records: [AnnotationRecord] = []
@@ -126,7 +126,7 @@ public struct AnnotationStore {
         if let d = try? enc.encode(records) { try? d.write(to: fileURL, options: .atomic) }
     }
 
-    /// Todas las operaciones releen antes de escribir para fusionar con lo que hizo otra ventana.
+    /// Every operation re-reads before writing, to merge with what another window did.
     public mutating func add(_ r: AnnotationRecord) { reload(); records.removeAll { $0.id == r.id }; records.append(r); save() }
     public mutating func remove(id: UUID) { reload(); records.removeAll { $0.id == id }; save() }
     public mutating func update(id: UUID, _ change: (inout AnnotationRecord) -> Void) {

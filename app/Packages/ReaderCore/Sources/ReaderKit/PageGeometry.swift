@@ -1,8 +1,8 @@
 import Foundation
 
-/// Páginas con /Rotate (90/180/270): `PDFPage.draw(with:to:)` dibuja la página ya girada, pero las coordenadas de
-/// PDFKit (selecciones, destinos, `convert(_:to:)`) están en el espacio de página SIN girar. Estas funciones pasan de
-/// uno a otro para que OCR, recortes y autorrecorte caigan en el sitio correcto.
+/// Pages with /Rotate (90/180/270): `PDFPage.draw(with:to:)` draws the page already rotated, but PDFKit's
+/// coordinates (selections, destinations, `convert(_:to:)`) are in UNROTATED page space. These functions convert
+/// between the two so OCR, crops and auto-crop land in the right place.
 public enum PageGeometry {
     public static func displaySize(_ cb: CGRect, rotation r: Int) -> CGSize {
         (r == 90 || r == 270) ? CGSize(width: cb.height, height: cb.width) : cb.size
@@ -12,7 +12,7 @@ public enum PageGeometry {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
 
-    /// Rectángulo en espacio de página → espacio de dibujo (origen en 0,0 de la caja, ya girado).
+    /// Rectangle in page space → drawing space (origin at the box's 0,0, already rotated).
     public static func toDisplay(_ rect: CGRect, cb: CGRect, rotation r: Int) -> CGRect {
         let w = cb.width, h = cb.height
         func f(_ p: CGPoint) -> CGPoint {
@@ -27,7 +27,7 @@ public enum PageGeometry {
         return normalized(f(CGPoint(x: rect.minX, y: rect.minY)), f(CGPoint(x: rect.maxX, y: rect.maxY)))
     }
 
-    /// Rectángulo en espacio de dibujo (origen 0,0) → espacio de página (con el origen de la caja).
+    /// Rectangle in drawing space (origin 0,0) → page space (with the box's origin).
     public static func toPage(_ rect: CGRect, cb: CGRect, rotation r: Int) -> CGRect {
         let w = cb.width, h = cb.height
         func f(_ p: CGPoint) -> CGPoint {

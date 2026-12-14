@@ -3,7 +3,7 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Un PDF encontrado en una carpeta: solo metadatos del sistema de archivos, sin leer su contenido.
+/// A PDF found in a folder: file-system metadata only, without reading its content.
 public struct ScannedFile: Sendable, Hashable {
     public let url: URL
     public let size: Int64
@@ -14,7 +14,7 @@ public struct ScannedFile: Sendable, Hashable {
     }
 }
 
-/// Recorrido recursivo de una carpeta: solo nombres y claves prefetcheadas (sin abrir archivos).
+/// Recursive walk of a folder: names and prefetched keys only (no files opened).
 public enum FolderScanner {
     public static func scan(_ root: URL, limit: Int = 5000, isCancelled: () -> Bool = { false }) -> [ScannedFile] {
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .creationDateKey, .isRegularFileKey, .isPackageKey]
@@ -37,7 +37,7 @@ public enum FolderScanner {
     }
 }
 
-/// Páginas, título y autor con CGPDFDocument (sin PDFDocument/PDFPage: mucho más ligero).
+/// Pages, title and author with CGPDFDocument (no PDFDocument/PDFPage: much lighter).
 public enum PDFInfoReader {
     public struct Info { public var pageCount: Int; public var title: String?; public var author: String?; public var scanned: Bool? }
 
@@ -45,8 +45,8 @@ public enum PDFInfoReader {
         readFull(url).map { ($0.pageCount, $0.title, $0.author) }
     }
 
-    /// Como `read`, más si parece escaneado (páginas de muestra sin fuentes y con imágenes: sin capa de texto). Sin contar
-    /// ni decodificar flujos de contenido: solo los diccionarios de recursos de dos páginas.
+    /// Like `read`, plus whether it looks scanned (sample pages with no fonts and with images: no text layer). Without counting
+    /// or decoding content streams: only the resource dictionaries of two pages.
     public static func readFull(_ url: URL) -> Info? {
         guard let doc = CGPDFDocument(url as CFURL) else { return nil }
         if doc.isEncrypted && !doc.isUnlocked && !doc.unlockWithPassword("") { return nil }
@@ -63,7 +63,7 @@ public enum PDFInfoReader {
         return Info(pageCount: doc.numberOfPages, title: title, author: author, scanned: looksScanned(doc))
     }
 
-    /// true si todas las páginas de muestra con contenido son solo imagen; false si alguna tiene texto; nil si no hay datos.
+    /// true if every sample page with content is image-only; false if any has text; nil if there is no data.
     static func looksScanned(_ doc: CGPDFDocument) -> Bool? {
         let n = doc.numberOfPages
         guard n > 0 else { return nil }
@@ -77,7 +77,7 @@ public enum PDFInfoReader {
         return text > 0 ? false : (image > 0 ? true : nil)
     }
 
-    /// Recursos de la página (heredados del árbol de páginas si hace falta).
+    /// Page resources (inherited from the page tree if needed).
     private static func resources(of page: CGPDFPage) -> CGPDFDictionaryRef? {
         var d = page.dictionary
         for _ in 0..<12 {
@@ -92,12 +92,12 @@ public enum PDFInfoReader {
     }
 }
 
-/// Lectura de metadatos en un proceso aparte (`readerocr --info`): abrir un PDF con CGPDFDocument deja en el montón mucha
-/// memoria libre pero repartida entre los datos que sí se conservan, y la app no la recupera. El ayudante la libera al terminar.
+/// Metadata reading in a separate process (`readerocr --info`): opening a PDF with CGPDFDocument leaves a lot of free
+/// memory on the heap, scattered among data that is kept, and the app doesn't reclaim it. The helper frees it on exit.
 extension PDFInfoReader {
     struct Wire: Codable, Equatable { var p: String; var n: Int?; var t: String?; var a: String?; var s: Bool? }
 
-    /// Bucle del ayudante: una ruta por línea de entrada, una línea JSON por respuesta (`n` ausente = no se pudo leer).
+    /// Helper loop: one path per input line, one JSON line per answer (missing `n` = couldn't read).
     public static func serve(readLine: () -> String?, write: (String) -> Void) {
         while let path = readLine() {
             var w = Wire(p: path)
@@ -108,15 +108,15 @@ extension PDFInfoReader {
         }
     }
 
-    /// Lee varios PDF con un ayudante que termina al acabar. Devuelve lo que contestó (ruta → información, nil si no se pudo leer);
-    /// lo que falte (sin ayudante, caído) lo lee quien llama en el propio proceso.
+    /// Reads several PDFs with a helper that exits when done. Returns what it answered (path → info, nil if unreadable);
+    /// anything missing (no helper, crashed) is read by the caller in its own process.
     public static func readBatch(_ urls: [URL], helper: URL? = nil) -> [String: Info?] {
         guard let helper = helper ?? PageOCR.helperExecutable, !urls.isEmpty else { return [:] }
         let proc = Process(), input = Pipe(), output = Pipe()
         proc.executableURL = helper; proc.arguments = ["--info"]
         proc.standardInput = input; proc.standardOutput = output; proc.standardError = FileHandle.nullDevice
         guard (try? proc.run()) != nil else { return [:] }
-        // Las rutas caben de sobra en la tubería; se cierra la entrada y se lee hasta el final.
+        // The paths fit easily in the pipe; input is closed and output read to the end.
         try? input.fileHandleForWriting.write(contentsOf: Data(urls.map { $0.path.replacingOccurrences(of: "\n", with: " ") + "\n" }.joined().utf8))
         try? input.fileHandleForWriting.close()
         let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -125,13 +125,13 @@ extension PDFInfoReader {
         for line in data.split(separator: 10) {
             guard let w = try? JSONDecoder().decode(Wire.self, from: Data(line)) else { continue }
             let info: Info? = w.n.map { Info(pageCount: $0, title: w.t, author: w.a, scanned: w.s) }
-            out.updateValue(info, forKey: w.p)   // `out[k] = nil` borraría la clave
+            out.updateValue(info, forKey: w.p)   // `out[k] = nil` would remove the key
         }
         return out
     }
 }
 
-/// Archivos que Calibre deja junto a cada libro (solo existencia).
+/// Files Calibre leaves next to each book (existence only).
 public enum CalibreSidecar {
     public static func cover(for pdf: URL) -> URL? { sibling("cover.jpg", of: pdf) }
     public static func opf(for pdf: URL) -> URL? { sibling("metadata.opf", of: pdf) }
@@ -149,7 +149,7 @@ public final class CoverRequest: @unchecked Sendable {
     fileprivate var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return flag }
 }
 
-/// Portadas: memoria (NSCache, límite en bytes) → JPEG en disco → cover.jpg de Calibre reducido al tamaño de la celda.
+/// Covers: memory (NSCache, byte limit) → JPEG on disk → Calibre's cover.jpg scaled down to the cell size.
 public final class CoverRenderer: @unchecked Sendable {
     public static var defaultDirectory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Reader/covers", isDirectory: true)
@@ -180,7 +180,7 @@ public final class CoverRenderer: @unchecked Sendable {
             let file = self.directory.appendingPathComponent("\(key).jpg")
             var img: CGImage? = Self.load(file)
             if img == nil {
-                // Solo la portada de Calibre; sin ella la interfaz dibuja una tarjeta tipográfica (no se renderiza la página 1).
+                // Only the Calibre cover; without it the interface draws a typographic card (page 1 isn't rendered).
                 if let c = CalibreSidecar.cover(for: pdf) { img = Self.downscale(c, width: pixelWidth) }
                 if let i = img, !op.isCancelled { self.write(i, to: file) }
             }
@@ -192,10 +192,10 @@ public final class CoverRenderer: @unchecked Sendable {
         return req
     }
 
-    /// Vacía la memoria (el disco se queda). Llamar al cerrar la biblioteca, seguido de MemoryRelief.trim().
+    /// Empties memory (disk stays). Call when closing the library, followed by MemoryRelief.trim().
     public func purge() { queue.cancelAllOperations(); cache.removeAllObjects() }
 
-    // MARK: - Implementación
+    // MARK: - Implementation
 
     private static func load(_ file: URL) -> CGImage? {
         guard let s = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
@@ -239,7 +239,7 @@ public final class CoverRenderer: @unchecked Sendable {
         CGImageDestinationFinalize(d)
     }
 
-    /// Si la carpeta pasa de 200 MB, borra lo más antiguo hasta bajar de 150 MB.
+    /// If the folder exceeds 200 MB, deletes the oldest until under 150 MB.
     static func enforceDiskCap(_ dir: URL, high: Int = 200 << 20, low: Int = 150 << 20) {
         let keys: [URLResourceKey] = [.fileSizeKey, .contentAccessDateKey, .contentModificationDateKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys) else { return }

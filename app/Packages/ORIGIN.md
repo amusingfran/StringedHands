@@ -1,16 +1,12 @@
-# Origen de `app/Packages/`
+# Origin of `app/Packages/`
 
-| Paquete | Proyecto | Ruta original | Fecha | Cambios |
-|---|---|---|---|---|
-| AudioCore | Afinador | `~/Documents/Afinador/Packages/AudioCore` | 2026-12-07 | Fase 2: grabación. `AudioCapture` copia el canal elegido a un segundo anillo mientras graba y `drain()` lo escribe a un WAV mono float32 (`startRecording(to:)`, `stopRecording()`); `TunerEngine` expone `startRecording`, `stopRecording`, `isRecording`, `recordedSeconds`, `adoptCapture()` y `releaseCapture()` para compartir la captura con el afinador. El resto, sin cambios |
-| ReaderCore | Reader (SciReader) | `~/Documents/Reader/Sources/{ReaderKit,ReaderPDF}` y `Tests/{ReaderKitTests,ReaderPDFTests}` | 2026-12-07 | `Package.swift` nuevo con productos `ReaderKit` y `ReaderPDF`. Quitado `IconTests.swift` (probaba el icono de la app Reader). `LocalizationTests.everyKeyUsedInSourcesExists` ya no busca en `Sources/ReaderApp` (no se copia) y su mínimo bajó de 100 a 15 claves |
-| PolymeterUI | Polymeter | `~/Documents/Polymeter/app/Sources/PolymeterUI/{DisplayView,LayerBank,LiveLayers,SectionTape,TempoPanel,ViewState}.swift` y `Design/{Finish,Flat}.swift` | 2026-12-08 | Módulo de Stringed Hands. `RootView.swift` reescrito: `PolymeterModule` sin la cabecera POLYMETER, la guía PDF ni el icono, con un acabado `Finish.hub(dark:)` hecho con los tokens de DESIGN v2. Bucle de sincronía solo mientras suena. Textos traducidos al inglés. `Design/StageStyle.swift` copia el enum `StageStyle` de `MetronomeKit/Theme.swift`. `SettingsView.swift` no se copia |
-| MetronomeKit | Polymeter | `~/Documents/Polymeter/app/Sources/MetronomeKit/{Model,MetronomeStore}.swift` | 2026-12-07 | Target `MetronomeKit` de `app/Package.swift` (Fase 2). `Exports.swift` nuevo: reexporta `StringHubKit` (donde viven los bindings) e importa SwiftUI (`Array.move`, que en Polymeter llegaba por `Theme.swift`). Único cambio en `MetronomeStore.swift`: guarda en `Application Support/Stringed Hands/metronome-project.json`, nunca en la carpeta de Polymeter. `Theme.swift` no se copia |
+These packages come from earlier projects by the same author.
 
-Las pruebas de contraste y snapshot del `DesignSystem` del Afinador están en `docs/reference/DesignSystem-tests/` como patrón para `StringHubDesign`; los temas no se copian.
+| Package | Project | Changes |
+|---|---|---|
+| AudioCore | Afinador (tuner) | Recording: `AudioCapture` copies the chosen channel to a second ring buffer while recording, and `drain()` writes it to a mono float32 WAV (`startRecording(to:)`, `stopRecording()`). `TunerEngine` exposes `startRecording`, `stopRecording`, `isRecording`, `recordedSeconds`, `adoptCapture()` and `releaseCapture()` to share the capture with the tuner. Tuning names, messages and advice are in English. |
+| ReaderCore | Reader | New `Package.swift` with the `ReaderKit` and `ReaderPDF` products. `IconTests.swift` removed (it tested the Reader app icon). `LocalizationTests.everyKeyUsedInSourcesExists` no longer scans `Sources/ReaderApp` (not copied), and its minimum went from 100 to 15 keys. |
+| PolymeterUI | Polymeter | Stringed Hands module. `RootView.swift` rewritten: `PolymeterModule` without the POLYMETER header, PDF guide or icon, with a `Finish.hub(dark:)` finish built from the app's design tokens. The sync loop only runs while it plays. Texts in English. `Design/StageStyle.swift` copies the `StageStyle` enum from `MetronomeKit/Theme.swift`. |
+| MetronomeKit | Polymeter | Target `MetronomeKit` in `app/Package.swift`. New `Exports.swift` re-exports `StringHubKit` (where the bindings live) and imports SwiftUI. `MetronomeStore.swift` saves to `Application Support/Stringed Hands/metronome-project.json`. Default names and sound names are in English. |
 
-Pruebas, 2026-12-07: AudioCore 56/56 en origen y aquí (tras la grabación: 55 con `--skip Performance`, todas verdes); Reader 194 en origen, ReaderCore 188 aquí (sin las 2 de icono ni las 4 de HelpGen, que no se copian). `mpmPerformance` mide tiempo de reloj y falla si corre en paralelo con los barridos de tono (2,28 s contra un límite de 2 s); `scripts/test.sh` la corre aparte.
-
-2026-12-08 (inglés como idioma principal): AudioCore traduce nombres de afinaciones («Standard») y sus mensajes de error; MetronomeKit traduce nombres por defecto (Section, Layer, Untitled) y su mensaje de error. Sin otros cambios.
-
-2026-12-08 (noche): MetronomeKit traduce `soundNames` al inglés («High click», «Low click», …). Sin otros cambios.
+`mpmPerformance` (AudioCore) measures wall-clock time and fails when it runs in parallel with the pitch sweeps, so `scripts/test.sh` runs it on its own.

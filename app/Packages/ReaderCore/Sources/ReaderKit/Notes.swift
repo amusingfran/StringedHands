@@ -6,7 +6,7 @@ import CoreGraphics
 public struct Pin: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var page: Int            // 0-based
-    public var rect: Box            // espacio de página
+    public var rect: Box            // page space
     public var caption: String?
     public var created: Date
     public init(id: String = UUID().uuidString, page: Int, rect: CGRect, caption: String? = nil, created: Date = Date()) {
@@ -30,8 +30,8 @@ enum NotesFile {
     }
 }
 
-/// `pins/<documentID>.json` = `{"version":1,"pins":[…]}`. El orden del arreglo es el del panel.
-/// Cada operación relee antes de escribir para fusionar con lo que hizo otra ventana.
+/// `pins/<documentID>.json` = `{"version":1,"pins":[…]}`. The array order is the panel order.
+/// Every operation re-reads before writing, to merge with what another window did.
 public struct PinStore {
     private struct File: Codable { var version = 1; var pins: [Pin] }
     public private(set) var pins: [Pin] = []
@@ -54,7 +54,7 @@ public struct PinStore {
 
     public mutating func add(_ p: Pin) { load(); pins.removeAll { $0.id == p.id }; pins.append(p); save() }
     public mutating func remove(id: String) { load(); pins.removeAll { $0.id == id }; save() }
-    /// Título vacío o solo espacios = sin título.
+    /// Empty or whitespace-only title = untitled.
     public mutating func rename(id: String, caption: String?) {
         load()
         guard let i = pins.firstIndex(where: { $0.id == id }) else { return }
@@ -62,7 +62,7 @@ public struct PinStore {
         pins[i].caption = (t?.isEmpty ?? true) ? nil : t
         save()
     }
-    /// Mueve el pin de la posición `from` a la posición `to` (índice final en el arreglo resultante).
+    /// Moves the pin from position `from` to position `to` (final index in the resulting array).
     public mutating func move(from: Int, to: Int) {
         load()
         guard pins.indices.contains(from), to >= 0, to < pins.count else { return }
@@ -81,7 +81,7 @@ public struct DocumentNotes: Codable, Equatable, Sendable {
     public init(summary: String = "", comments: [String: String] = [:]) { self.summary = summary; self.comments = comments }
 }
 
-/// `notes/<documentID>.json`: el resumen libre (Markdown) y un comentario por id de anotación.
+/// `notes/<documentID>.json`: the free summary (Markdown) and one comment per annotation id.
 public struct NotesStore {
     public private(set) var notes = DocumentNotes()
     private let fileURL: URL
@@ -101,13 +101,13 @@ public struct NotesStore {
 
     public mutating func load() { notes = Self.read(fileURL) }
     public mutating func setSummary(_ s: String) { load(); notes.summary = s; save() }
-    /// Texto vacío (o solo espacios) borra el comentario.
+    /// Empty (or whitespace-only) text deletes the comment.
     public mutating func setComment(id: String, text: String) {
         load()
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { notes.comments[id] = nil } else { notes.comments[id] = text }
         save()
     }
-    /// Añade `text` al final del resumen, separado por una línea en blanco.
+    /// Appends `text` to the end of the summary, separated by a blank line.
     public mutating func appendToSummary(_ text: String) {
         load()
         let s = notes.summary
@@ -116,24 +116,24 @@ public struct NotesStore {
     }
 }
 
-// MARK: - Sintaxis de pines dentro del resumen y utilidades de orden
+// MARK: - Pin syntax inside the summary and ordering helpers
 
 public enum NotesSyntax {
     public static func pinLine(_ id: String) -> String { "![pin](pin:\(id))" }
-    /// Si la línea es exactamente `![pin](pin:<id>)`, devuelve el id.
+    /// If the line is exactly `![pin](pin:<id>)`, returns the id.
     public static func pinID(inLine line: String) -> String? {
         let t = line.trimmingCharacters(in: .whitespaces)
         guard t.hasPrefix("![pin](pin:"), t.hasSuffix(")") else { return nil }
         let id = String(t.dropFirst("![pin](pin:".count).dropLast())
         return id.isEmpty || id.contains(")") || id.contains(" ") ? nil : id
     }
-    /// Cita: `> texto` y `> — [pág. N](enlace)`.
+    /// Quote: `> text` and `> — [p. N](link)`.
     public static func quote(text: String, page: Int, link: String, bundle: Bundle? = nil) -> String {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines)
             .map { "> " + $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
         return body + "\n> — [\(L("md.page", page + 1, bundle: bundle))](\(link))"
     }
-    /// Orden de lectura: página y, dentro de ella, de arriba abajo.
+    /// Reading order: page, and within it, top to bottom.
     public static func readingOrder(_ a: AnnotationRecord, _ b: AnnotationRecord) -> Bool {
         (a.page, -topY(a)) < (b.page, -topY(b))
     }
@@ -154,7 +154,7 @@ public enum NotesMarkdown {
         let pinByID = Dictionary(pins.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let s = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.isEmpty {
-            // Una línea `![pin](pin:id)` no existe fuera de la app: se vuelve un enlace al pin.
+            // A `![pin](pin:id)` line doesn't exist outside the app: it becomes a link to the pin.
             let lines = s.components(separatedBy: "\n").map { line -> String in
                 guard let id = NotesSyntax.pinID(inLine: line), let p = pinByID[id] else { return line }
                 return "[\(p.caption ?? L("md.pin", bundle: bundle)) · \(L("md.page", p.page + 1, bundle: bundle))](\(link(p.page, p.rect.rect)))"

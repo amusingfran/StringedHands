@@ -12,13 +12,13 @@ import ReaderKit
     }
 
     @Test func robustUnionTrimsEightPercentPerEdge() {
-        // 50 rectángulos: k = Int(50 * 0.08) = 4 valores extremos descartados por borde
+        // 50 rectangles: k = Int(50 * 0.08) = 4 extreme values dropped per edge
         var rs = (0..<45).map { _ in CGRect(x: 50, y: 60, width: 400, height: 600) }
         rs += (0..<5).map { _ in CGRect(x: 0, y: 0, width: 612, height: 792) }
-        #expect(AutoCrop.robustUnion(rs)! == CGRect(x: 0, y: 0, width: 612, height: 792))   // 5 atípicos > 4: el último decide
+        #expect(AutoCrop.robustUnion(rs)! == CGRect(x: 0, y: 0, width: 612, height: 792))   // 5 outliers > 4: the last one decides
         rs.removeLast()
         rs.append(CGRect(x: 50, y: 60, width: 400, height: 600))
-        #expect(AutoCrop.robustUnion(rs)! == CGRect(x: 50, y: 60, width: 400, height: 600))   // 4 atípicos: se ignoran
+        #expect(AutoCrop.robustUnion(rs)! == CGRect(x: 50, y: 60, width: 400, height: 600))   // 4 outliers: ignored
     }
 
     @Test func sessionRoundTrip() {

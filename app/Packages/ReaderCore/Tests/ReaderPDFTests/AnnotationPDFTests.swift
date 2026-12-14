@@ -32,7 +32,7 @@ import ReaderPDF
         return (url, try #require(PDFDocument(url: url)))
     }
 
-    /// PDFKit añade un "Popup" propio a cada nota: no cuenta como anotación nuestra.
+    /// PDFKit adds its own "Popup" to each note: it doesn't count as one of our annotations.
     func visible(_ p: PDFPage) -> [PDFAnnotation] { p.annotations.filter { $0.type != "Popup" } }
 
     @Test func buildsRendersAndExports() throws {

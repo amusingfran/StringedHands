@@ -5,7 +5,7 @@ import PDFKit
 import ReaderPDF
 
 @Suite struct EquationIndexTests {
-    /// PDF en disco: pág 0 cita (3.14) en prosa, pág 1 la define en el margen, pág 2 la menciona de nuevo.
+    /// PDF on disk: page 0 cites (3.14) in prose, page 1 defines it in the margin, page 2 mentions it again.
     func makePDF() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("eqidx-\(UUID().uuidString).pdf")
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -42,7 +42,7 @@ import ReaderPDF
     @Test func fallbackWorksWithoutIndex() throws {
         let url = try makePDF(); defer { try? FileManager.default.removeItem(at: url) }
         let doc = try #require(PDFDocument(url: url))
-        let r = DestinationResolver(document: doc)          // sin URL: sin índice, findString
+        let r = DestinationResolver(document: doc)          // no URL: no index, findString
         let cs = r.detailed(ref("3.14"))
         #expect(cs.first?.destination.page == 1 && cs.first?.strict == true)
         #expect(cs.count >= 2)

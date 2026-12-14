@@ -19,7 +19,7 @@ import ReaderKit
     }
 
     @Test func paragraphsSplitByVerticalGapAndJoinHyphenation() {
-        // Líneas de 10 pt cada 14 pt; hueco extra antes de la 4.ª
+        // 10 pt lines every 14 pt; extra gap before the 4th
         let ls = [L("El procesa-", y: 700), L("miento de datos es", y: 686), L("lento.", y: 672),
                   L("Otro párrafo aquí", y: 640), L("y continúa.", y: 626)]
         let b = OCRText.blocks(lines: ls.shuffled(), pageRect: nil)
@@ -36,7 +36,7 @@ import ReaderKit
         let ls = [L("La Teoría Cuántica de la luz", y: 700, w: 280), L("nada aquí", y: 686), L("teoria y TEORÍA", y: 672, w: 150)]
         let m = OCRText.matches(in: ls, query: "teoria")
         #expect(m.map(\.lineIndex) == [0, 2, 2])
-        // El rectángulo es la parte proporcional de la línea
+        // The rectangle is the proportional part of the line
         #expect(m[0].rect.minX > 72 && m[0].rect.maxX < 72 + 280)
         #expect(m[1].rect.minX == 72)
         #expect(OCRText.matches(in: ls, query: "  ").isEmpty)
@@ -47,7 +47,7 @@ import ReaderKit
         let ls = [L("tres", y: 660), L("uno", y: 700), L("dos", y: 680), L("fuera", y: 500)]
         #expect(OCRText.text(in: CGRect(x: 0, y: 650, width: 612, height: 70), lines: ls) == "uno dos tres")
         #expect(OCRText.text(in: CGRect(x: 0, y: 0, width: 10, height: 10), lines: ls) == "")
-        // Un solo renglón tocado de refilón (menos del 30 % de su altura) no cuenta
+        // A single line barely touched (under 30 % of its height) doesn't count
         #expect(OCRText.lines(intersecting: CGRect(x: 0, y: 709, width: 612, height: 50), in: ls).isEmpty)
     }
 
@@ -58,10 +58,10 @@ import ReaderKit
         let folders = [f("nuevo", 60, 300), f("viejo", 50, 0), f("medio", 50, 100)]   // 160 MB
         // Bajo el tope: no se borra nada
         #expect(OCRCachePolicy.foldersToDelete(folders, cap: 200 * mb, target: 150 * mb).isEmpty)
-        // Sobre el tope (cap 150, objetivo 100): primero el más antiguo hasta bajar del objetivo
+        // Over the cap (cap 150, target 100): oldest first until below the target
         #expect(OCRCachePolicy.foldersToDelete(folders, cap: 150 * mb, target: 100 * mb) == ["viejo", "medio"].prefix(2).map { $0 })
         #expect(OCRCachePolicy.foldersToDelete(folders, cap: 150 * mb, target: 120 * mb) == ["viejo"])
-        // El libro abierto se salva el último
+        // The open book goes last
         #expect(OCRCachePolicy.foldersToDelete(folders, cap: 150 * mb, target: 60 * mb, keep: "viejo") == ["medio", "nuevo"])
     }
 
@@ -69,7 +69,7 @@ import ReaderKit
         var lru = OCRMemoryLRU(capacity: 3)
         for p in 1...4 { lru.put(p, [L("p\(p)", y: 100)]) }
         #expect(lru.get(1) == nil)
-        #expect(lru.get(2) != nil)                      // 2 pasa a ser la más reciente
+        #expect(lru.get(2) != nil)                      // 2 becomes the most recent
         lru.put(5, [])
         #expect(lru.get(3) == nil && lru.get(2) != nil && lru.get(4) != nil && lru.get(5) != nil)
         #expect(lru.order.count == 3)
@@ -82,8 +82,8 @@ import ReaderKit
         #expect(b.count == 3)
         #expect(b[0] == .paragraph("Texto antes de la ecuación") && b[2] == .paragraph("Texto después"))
         guard case let .crop(x, y, w, h) = b[1] else { Issue.record("sin recorte"); return }
-        #expect(x < 150 && x + w > 470 && y < 670 && y + h > 684)   // abarca la ecuación y su etiqueta
-        // Dos líneas dudosas contiguas → un solo recorte
+        #expect(x < 150 && x + w > 470 && y < 670 && y + h > 684)   // covers the equation and its label
+        // Two adjacent doubtful lines → a single crop
         let two = [L("a", y: 700, c: 0.4), L("b", y: 684, c: 0.5)]
         #expect(OCRText.blocks(lines: two, pageRect: nil).count == 1)
     }
@@ -107,7 +107,7 @@ import ReaderKit
     @Test func selectionKeepsPartiallyCoveredLinesOnly() {
         func L(_ t: String, y: Double) -> OCRLine { OCRLine(text: t, rect: CGRect(x: 72, y: y, width: 400, height: 10), confidence: 1) }
         let ls = [L("uno", y: 700), L("dos", y: 686), L("tres", y: 672)]
-        // El rectángulo corta por la mitad la 2.ª y roza el 10 % de la 3.ª
+        // The rectangle cuts the 2nd in half and grazes 10 % of the 3rd
         let r = CGRect(x: 100, y: 691, width: 100, height: 25)
         #expect(OCRText.lines(intersecting: r, in: ls).map(\.text) == ["uno", "dos"])
         #expect(OCRText.lines(intersecting: CGRect(x: 100, y: 671, width: 50, height: 2), in: ls).isEmpty)

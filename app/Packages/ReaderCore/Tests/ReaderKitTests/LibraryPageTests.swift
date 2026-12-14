@@ -2,8 +2,8 @@ import Testing
 import Foundation
 @testable import ReaderKit
 
-/// Página de biblioteca: búsqueda plegada sobre todos los campos, filtros rápidos, «Seguir leyendo», diff incremental,
-/// medidas de la cuadrícula, color de las portadas tipográficas, OPF, caché de metadatos, notas y progreso.
+/// Library page: folded search over every field, quick filters, "Continue reading", incremental diff,
+/// grid measurements, typographic cover colour, OPF, metadata cache, notes and progress.
 @Suite struct LibraryPageTests {
     func item(_ t: String, a: String? = nil, path: String? = nil, page: Int? = nil, n: Int? = nil, opened: Double? = nil,
               tags: [String] = [], series: String? = nil, publisher: String? = nil, ids: [String] = [],
@@ -17,13 +17,13 @@ import Foundation
         let items = [item("Óptica cuántica", a: "María Pérez", tags: ["Física", "Láseres"], series: "Curso Avanzado", publisher: "Editorial Ñandú", ids: ["9780132350884", "10.1000/XYZ"]),
                      item("Cocina", a: "Juan", tags: ["Recetas"])]
         func q(_ t: String) -> [String] { titles(LibraryQuery(text: t, sort: .title), items) }
-        #expect(q("fisica") == ["Óptica cuántica"])          // etiqueta, sin diacríticos
-        #expect(q("LASERES") == ["Óptica cuántica"])          // mayúsculas
-        #expect(q("avanzado") == ["Óptica cuántica"])         // serie
-        #expect(q("nandu") == ["Óptica cuántica"])            // editorial
+        #expect(q("fisica") == ["Óptica cuántica"])          // tag, without diacritics
+        #expect(q("LASERES") == ["Óptica cuántica"])          // uppercase
+        #expect(q("avanzado") == ["Óptica cuántica"])         // series
+        #expect(q("nandu") == ["Óptica cuántica"])            // publisher
         #expect(q("978013235") == ["Óptica cuántica"])        // ISBN
         #expect(q("10.1000/xyz") == ["Óptica cuántica"])      // DOI
-        #expect(q("maria laseres") == ["Óptica cuántica"])    // varias palabras: todas deben aparecer
+        #expect(q("maria laseres") == ["Óptica cuántica"])    // several words: all must appear
         #expect(q("maria recetas").isEmpty)
         #expect(q("recetas") == ["Cocina"])
         #expect(q("  ").count == 2)
@@ -42,7 +42,7 @@ import Foundation
                      item("Notas", notes: 3), item("Escaneado", scanned: true), item("Con texto", scanned: false)]
         func f(_ k: LibraryFilter) -> [String] { titles(LibraryQuery(sort: .title, filter: k), items) }
         #expect(f(.all).count == 7)
-        #expect(f(.inProgress) == ["Empezado"])               // ni terminado ni solo la primera página
+        #expect(f(.inProgress) == ["Empezado"])               // neither finished nor only the first page
         #expect(f(.withNotes) == ["Notas"])
         #expect(f(.scanned) == ["Escaneado"])                 // desconocido (nil) no cuenta
         #expect(titles(LibraryQuery(text: "esc", sort: .title, filter: .scanned), items) == ["Escaneado"])
@@ -64,7 +64,7 @@ import Foundation
 
     @Test func placeholderHueIsDeterministicAndSpread() {
         #expect(CoverPlaceholder.hue(for: "Óptica cuántica") == CoverPlaceholder.hue(for: "  optica CUANTICA "))
-        #expect(CoverPlaceholder.hue(for: "Óptica cuántica") == Double(319) / 360)                   // fijo entre ejecuciones (FNV-1a, no hashValue)
+        #expect(CoverPlaceholder.hue(for: "Óptica cuántica") == Double(319) / 360)                   // stable across runs (FNV-1a, not hashValue)
         #expect(CoverPlaceholder.index(for: "Óptica cuántica", count: 8) == CoverPlaceholder.index(for: "  optica CUANTICA ", count: 8))
         #expect(Set((0..<60).map { CoverPlaceholder.index(for: "Libro \($0)", count: 8) }).count >= 6)
         let hues = Set((0..<50).map { CoverPlaceholder.hue(for: "Libro \($0)") })
@@ -87,7 +87,7 @@ import Foundation
         #expect(del.deletes == [1] && del.inserts.isEmpty && del.moves.isEmpty)
         let mv = LibraryDiff.compute(old: paths(["a", "b", "c", "d"]), new: paths(["b", "c", "d", "a"]))
         #expect(mv.moves.count == 1 && mv.moves[0].from == 0 && mv.moves[0].to == 3)
-        // Mismo libro con otro título: sigue en su sitio, solo «cambió» (la celda se reconfigura, no se recrea).
+        // Same book with another title: stays in place, only "changed" (the cell is reconfigured, not recreated).
         var b = a; b[1].title = "Otro"
         let ch = LibraryDiff.compute(old: a, new: b)
         #expect(ch.changed == [1] && ch.structuralCount == 0)
@@ -109,7 +109,7 @@ import Foundation
         #expect(LibraryGridMetrics.columns(width: 100) == 1)
         #expect(LibraryGridMetrics.columns(width: 120) == 1 && LibraryGridMetrics.columns(width: 267) == 1)
         #expect(LibraryGridMetrics.columns(width: 268) == 2)                         // 2 × 120 + 28
-        #expect(LibraryGridMetrics.coverWidth(width: 100) == 120)                    // mínimo
+        #expect(LibraryGridMetrics.coverWidth(width: 100) == 120)                    // minimum
         #expect(LibraryGridMetrics.coverWidth(width: 268) == 120)
         #expect(LibraryGridMetrics.coverWidth(width: 300) == 136)                    // (300 - 28) / 2
         for w in stride(from: 130.0, through: 2000, by: 37) {
@@ -134,7 +134,7 @@ import Foundation
         #expect(narrow.last?.minX == 0 && narrow.last?.maxY == 56)
     }
 
-    // MARK: OPF y caché
+    // MARK: OPF and cache
     @Test func opfParsesSearchableFieldsButNotDescription() {
         let xml = """
         <package xmlns:opf='http://www.idpf.org/2007/opf'><metadata xmlns:dc='http://purl.org/dc/elements/1.1/'>
@@ -159,7 +159,7 @@ import Foundation
         var again = MetadataCache(url: url)
         #expect(again.entry(path: "/p", size: 1, mtime: 2)?.tags == ["a"])
         #expect(again.entry(path: "/p", size: 1, mtime: 3) == nil)
-        // Una entrada de una versión anterior (sin esquema) se vuelve a leer del PDF.
+        // An entry from an earlier version (no schema) is read again from the PDF.
         let old = #"{"version":1,"order":["/q"],"entries":{"/q":{"size":1,"mtime":2,"documentID":"d","title":"T"}}}"#
         try Data(old.utf8).write(to: url)
         var legacy = MetadataCache(url: url)
@@ -188,9 +188,9 @@ import Foundation
         #expect(SessionProgressCache.lookup(documentID: "n", directory: dir) == nil)
         let store = SessionStore(directory: dir, documentID: "n")
         store.save(SessionState(page: 4, x: 0, y: 0, scale: nil, autoCrop: false, pageCount: 10))
-        // Cambiar el contenido sin cambiar la fecha no relee (se sirve de la caché); con otra fecha, sí.
+        // Changing the content without changing the date doesn't re-read (served from cache); with another date, it does.
         let file = dir.appendingPathComponent("n.json")
-        let stamp = Date(timeIntervalSince1970: 1_000_000)           // segundo entero: sin pérdida de precisión
+        let stamp = Date(timeIntervalSince1970: 1_000_000)           // whole second: no loss of precision
         try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: file.path)
         #expect(SessionProgressCache.lookup(documentID: "n", directory: dir)?.page == 4)
         store.save(SessionState(page: 7, x: 0, y: 0, scale: nil, autoCrop: false, pageCount: 10))

@@ -1,6 +1,6 @@
 import Foundation
 
-// Modelo puro de la biblioteca (sin AppKit/PDFKit): elementos, filtro/orden, recientes, caché de metadatos, OPF y preferencias.
+// Pure library model (no AppKit/PDFKit): items, filter/sort, recents, metadata cache, OPF and preferences.
 
 public struct LibraryItem: Codable, Hashable, Sendable {
     public var path: String
@@ -12,15 +12,15 @@ public struct LibraryItem: Codable, Hashable, Sendable {
     public var lastOpened: Date?
     public var added: Date
     public var size: Int64
-    // Calibre / caché de metadatos (solo para buscar, filtrar y las insignias)
+    // Calibre / metadata cache (only for search, filters and badges)
     public var tags: [String]
     public var series: String?
     public var publisher: String?
     public var identifiers: [String]
-    public var hasCover: Bool          // hay cover.jpg de Calibre (si no, tarjeta tipográfica)
+    public var hasCover: Bool          // there is a Calibre cover.jpg (otherwise a typographic card)
     public var isScanned: Bool?        // sin capa de texto; nil = desconocido
     public var notesCount: Int?        // notas + pines + anotaciones; nil = desconocido
-    /// Clave de búsqueda plegada (minúsculas, sin diacríticos), calculada una vez al crear/actualizar el elemento.
+    /// Folded search key (lowercase, no diacritics), computed once when the item is created/updated.
     public private(set) var searchKey: String
     public init(path: String, documentID: String? = nil, title: String, author: String? = nil, pageCount: Int? = nil,
                 lastPage: Int? = nil, lastOpened: Date? = nil, added: Date, size: Int64 = 0,
@@ -33,18 +33,18 @@ public struct LibraryItem: Codable, Hashable, Sendable {
         searchKey = ""
         rebuildKey()
     }
-    /// Recalcula `searchKey` (llamar tras cambiar título, autor, etiquetas…).
+    /// Recomputes `searchKey` (call after changing title, author, tags…).
     public mutating func rebuildKey() {
         let name = (path as NSString).lastPathComponent
         let parts = [title, author ?? "", series ?? "", publisher ?? "", name] + tags + identifiers
         searchKey = LibraryText.fold(parts.joined(separator: "\u{1}"))
     }
-    /// (lastPage+1)/pageCount acotado a 0…1; nil si falta algún dato.
+    /// (lastPage+1)/pageCount clamped to 0…1; nil if any value is missing.
     public var progress: Double? {
         guard let p = lastPage, let n = pageCount, n > 0 else { return nil }
         return min(1, max(0, Double(p + 1) / Double(n)))
     }
-    /// Empezado y sin terminar (para «En curso» y «Seguir leyendo»): pasó de la primera página y no llegó al final.
+    /// Started and unfinished (for "In progress" and "Continue reading"): past the first page and not at the end.
     public var isInProgress: Bool { (lastPage ?? 0) > 0 && (progress ?? 0) < 1 }
 }
 
@@ -94,8 +94,8 @@ public struct LibraryQuery {
     public var filter: LibraryFilter
     public init(text: String = "", sort: LibrarySort = .recent, filter: LibraryFilter = .all) { self.text = text; self.sort = sort; self.filter = filter }
 
-    /// Cada palabra de la búsqueda debe aparecer (sin mayúsculas ni diacríticos) en título, autores, serie, etiquetas,
-    /// editorial, identificadores o nombre de archivo: se compara con la clave ya plegada de cada elemento.
+    /// Every word of the query must appear (ignoring case and diacritics) in title, authors, series, tags,
+    /// publisher, identifiers or file name: it is compared with each item's already folded key.
     public func apply(_ items: [LibraryItem]) -> [LibraryItem] {
         let words = LibraryText.fold(text).split(whereSeparator: \.isWhitespace).map(String.init)
         let filtered = (words.isEmpty && filter == .all) ? items : items.filter { it in
@@ -183,7 +183,7 @@ public struct RecentsStore {
     }
 }
 
-// MARK: Caché de metadatos
+// MARK: Metadata cache
 
 public struct MetadataCache {
     public struct Entry: Codable, Equatable, Sendable {
@@ -193,7 +193,7 @@ public struct MetadataCache {
         public var title: String?
         public var author: String?
         public var pageCount: Int?
-        // v2: lo que buscan y muestran la biblioteca (no se guarda la descripción del OPF)
+        // v2: what the library searches and shows (the OPF description is not stored)
         public var schema: Int?
         public var tags: [String]?
         public var series: String?
@@ -202,7 +202,7 @@ public struct MetadataCache {
         public var hasCover: Bool?
         public var scanned: Bool?
         public var notes: Int?          // notas + pines + anotaciones
-        public var notesStamp: Double?  // marca de los JSON de notas cuando se contó (si cambia, se vuelve a contar)
+        public var notesStamp: Double?  // stamp of the notes JSON when it was counted (if it changes, count again)
         public init(size: Int64, mtime: Double, documentID: String? = nil, title: String? = nil, author: String? = nil, pageCount: Int? = nil,
                     tags: [String]? = nil, series: String? = nil, publisher: String? = nil, identifiers: [String]? = nil,
                     hasCover: Bool? = nil, scanned: Bool? = nil) {
@@ -227,17 +227,17 @@ public struct MetadataCache {
     }
     public init(url: URL = MetadataCache.defaultURL) { self.url = url }
 
-    // Una sola copia por sesión de la biblioteca: meta.json se decodifica una vez (no en cada recarga) y se suelta al dejar de verse.
+    // One copy per library session: meta.json is decoded once (not on every reload) and released when no longer shown.
     private static let sharedLock = NSLock()
     nonisolated(unsafe) private static var shared: MetadataCache?
     public static func withShared<T>(_ body: (inout MetadataCache) -> T) -> T {
         sharedLock.lock(); defer { sharedLock.unlock() }
         var c = shared ?? MetadataCache()
-        shared = nil                       // la copia vive solo en `c` mientras se usa (evita copiar al mutar)
+        shared = nil                       // the copy lives only in `c` while in use (avoids copying on mutation)
         defer { shared = c }
         return body(&c)
     }
-    /// Guarda lo pendiente y suelta la copia compartida.
+    /// Saves anything pending and releases the shared copy.
     public static func releaseShared() {
         sharedLock.lock(); defer { sharedLock.unlock() }
         shared?.save(); shared = nil
@@ -250,7 +250,7 @@ public struct MetadataCache {
         entries = f.entries
         order = f.order.filter { f.entries[$0] != nil }
     }
-    /// Entrada vigente (mismo tamaño y fecha, y del esquema actual); nil si hay que volver a leer el PDF.
+    /// Valid entry (same size and date, and current schema); nil if the PDF must be read again.
     public mutating func entry(path: String, size: Int64, mtime: Double) -> Entry? {
         ensureLoaded()
         guard let e = entries[path], e.size == size, e.mtime == mtime, e.schema == Self.schema else { return nil }
@@ -288,8 +288,8 @@ public enum OPFParser {
     public static func parse(_ data: Data) -> (title: String?, author: String?) {
         let m = parseFull(data); return (m.title, m.author)
     }
-    /// Título, autor, editorial, serie, etiquetas (`dc:subject`) e identificadores (ISBN, DOI…; sin el UUID de Calibre).
-    /// La descripción no se lee ni se guarda.
+    /// Title, author, publisher, series, tags (`dc:subject`) and identifiers (ISBN, DOI…; without the Calibre UUID).
+    /// The description is neither read nor stored.
     public static func parseFull(_ data: Data) -> OPFMetadata {
         let h = Handler()
         let p = XMLParser(data: data)

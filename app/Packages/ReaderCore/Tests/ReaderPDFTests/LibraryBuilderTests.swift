@@ -40,7 +40,7 @@ import CoreGraphics
         #expect(e.tags == ["Física", "Óptica"] && e.publisher == "Editorial X" && e.series == "Serie Z" && e.identifiers == ["9780132350884"])
         #expect(e.hasCover == false && e.schema == MetadataCache.schema)
         #expect(cache.entry(path: f.url.path, size: f.size, mtime: f.mtime) == e)
-        // El elemento hereda lo buscable (la descripción del OPF no se guarda en ninguna parte).
+        // The item inherits the searchable fields (the OPF description isn't stored anywhere).
         let it = LibraryBuilder.item(file: f, entry: e, session: nil)
         #expect(it.searchKey.contains("editorial x") && it.searchKey.contains("9780132350884") && it.searchKey.contains("fisica"))
         #expect(!it.searchKey.contains("texto largo"))

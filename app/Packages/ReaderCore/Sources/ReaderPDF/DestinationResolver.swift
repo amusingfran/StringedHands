@@ -2,9 +2,9 @@ import Foundation
 import AppKit
 import PDFKit
 
-/// Resuelve una referencia a su destino buscando en la capa de texto del documento, bajo demanda y con
-/// caché en memoria. Las ecuaciones usan un índice perezoso en disco (EquationIndex); mientras se construye,
-/// se busca con findString. Sin OCR: en un escaneado sin texto no hay destino.
+/// Resolves a reference to its destination by searching the document's text layer, on demand and with an
+/// in-memory cache. Equations use a lazy on-disk index (EquationIndex); while it builds,
+/// findString is used. No OCR: a scan without text has no destination.
 public final class DestinationResolver {
     private let doc: PDFDocument
     private var cache: [String: [Candidate]] = [:]
@@ -23,7 +23,7 @@ public final class DestinationResolver {
     }
     deinit { eqIndex?.cancel() }
 
-    /// Índice de ecuaciones del documento (nil si no hay URL de archivo). Arranca la primera vez que se pide.
+    /// The document's equation index (nil if there is no file URL). Starts the first time it is asked for.
     public var equationIndex: EquationIndex? {
         if !eqStarted, let u = fileURL {
             eqStarted = true
@@ -39,20 +39,20 @@ public final class DestinationResolver {
 
     public func resolve(_ ref: Reference) -> Destination? { candidates(ref).first }
 
-    /// Destinos ordenados: estrictos (orden de página) y luego los laxos (otras apariciones del texto); sin duplicados, máx. 20.
+    /// Sorted destinations: strict ones (page order), then loose ones (other occurrences of the text); no duplicates, max 20.
     public func candidates(_ ref: Reference) -> [Destination] { detailed(ref).map(\.destination) }
 
-    /// `from`: página que cita. Para citas, entre los candidatos del mismo grupo se prefiere la lista de
-    /// referencias que sigue a esa página (capítulos con su propia lista) y luego las anteriores, de la más cercana.
+    /// `from`: the citing page. For citations, among candidates of the same group the reference list
+    /// following that page is preferred (chapters with their own list), then the earlier ones, nearest first.
     public func detailed(_ ref: Reference, from page: Int? = nil) -> [Candidate] {
         Self.reorder(detailedCached(ref), ref, page)
     }
 
-    /// Versión sin bloquear el hilo principal para citas (la búsqueda va a una cola con su propio documento);
-    /// `completion` se llama siempre en el principal. Resultados cacheados como en `detailed`.
+    /// Non-blocking version for citations (the search goes to a queue with its own document);
+    /// `completion` is always called on the main thread. Results cached as in `detailed`.
     public func detailedAsync(_ ref: Reference, from page: Int? = nil, completion: @escaping ([Candidate]) -> Void) {
-        // Ecuaciones: se espera al índice (se construye en segundo plano) en vez de buscar a medias con
-        // findString en el hilo principal; así nunca se da por inexistente una ecuación lejana.
+        // Equations: wait for the index (built in the background) instead of a half search with
+        // findString on the main thread; that way a distant equation is never reported as missing.
         if ref.kind == .equation, cache[ref.key] == nil, let ix = equationIndex, !ix.isReady {
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 ix.waitUntilReady(timeout: 120)
@@ -83,7 +83,7 @@ public final class DestinationResolver {
         var useIndex = false
         if ref.kind == .equation, let ix = equationIndex, ix.isReady { useIndex = true }
         let out = Self.dedupe(useIndex ? fromIndex(ref) : compute(ref))
-        // Un resultado provisional (sin índice listo) no se guarda: al estar listo se recalcula.
+        // A provisional result (index not ready) isn't stored: it is recomputed when ready.
         if ref.kind != .equation || useIndex || fileURL == nil {
             if cache.count >= 256 { cache.removeAll() }
             cache[ref.key] = out
@@ -140,7 +140,7 @@ public final class DestinationResolver {
         return ia != ib ? ia < ib : a.bounds.midY > b.bounds.midY
     }
 
-    /// Texto tras el número no debe continuarlo ("2.1" no es "2.15" ni "2.1.3").
+    /// Text after the number must not continue it ("2.1" is not "2.15" nor "2.1.3").
     private static func endsCleanly(_ rest: Substring) -> Bool {
         guard let c = rest.first else { return true }
         if c.isNumber { return false }
@@ -161,10 +161,10 @@ public final class DestinationResolver {
                     let isBare = (ref.kind != .figure && i == vs.count - 1)
                     let lower = h.line.lowercased(), vl = v.lowercased()
                     guard lower.hasPrefix(vl), Self.endsCleanly(lower.dropFirst(vl.count)) else { continue }
-                    if h.line.contains("....") || h.line.contains(". . .") { continue } // línea de índice general
+                    if h.line.contains("....") || h.line.contains(". . .") { continue } // table of contents line
                     let rest = h.line.dropFirst(v.count)
                     if isBare {
-                        // "5 Título": exige separador y mayúscula, línea corta.
+                        // "5 Title": requires a separator and a capital letter, short line.
                         guard rest.first == " ", rest.dropFirst().first?.isUppercase == true, h.line.count < 90 else { continue }
                         lenient.append(h)
                     } else if let c = rest.trimmingCharacters(in: .whitespaces).first, ".:–—-".contains(c) || ref.kind != .figure {
@@ -179,9 +179,9 @@ public final class DestinationResolver {
         return strict.sorted(by: order).map { cand($0, true) } + lenient.sorted(by: order).map { cand($0, false) }
     }
 
-    /// ¿Es una etiqueta de ecuación y no una cita en prosa? Solo geometría + texto adyacente (sin índices de
-    /// carácter, que no son fiables con ligaduras): vale a dos columnas. Una cita lleva texto pegado a la
-    /// derecha o una palabra/"Eq." a la izquierda; la etiqueta, no.
+    /// Is it an equation label rather than a citation in prose? Geometry + adjacent text only (no character
+    /// indices, which are unreliable with ligatures): works with two columns. A citation has text attached to the
+    /// right or a word/"Eq." to the left; a label doesn't.
     public static func isEquationTag(_ page: PDFPage, _ b: CGRect, labelLength: Int) -> Bool {
         let cb = page.bounds(for: .cropBox)
         func text(x0: CGFloat, x1: CGFloat) -> String {
@@ -191,19 +191,19 @@ public final class DestinationResolver {
         }
         // 1) Texto pegado a la derecha => cita en prosa.
         if !text(x0: b.maxX + 1, x1: min(cb.maxX, b.maxX + 7)).isEmpty { return false }
-        // 2) Pegada al margen derecho y nada más a la derecha: etiqueta. Lo que tiene a la izquierda es la
-        //    fórmula, que con fuentes matemáticas se extrae como letras sueltas y parece prosa.
+        // 2) Against the right margin with nothing further right: a label. What is to its left is the
+        // formula, which math fonts extract as loose letters that look like prose.
         if b.maxX >= cb.minX + cb.width * 0.78, text(x0: b.maxX + 1, x1: cb.maxX).isEmpty { return true }
-        // 3) Lo que precede (hasta 220 pt, misma línea).
+        // 3) What precedes it (up to 220 pt, same line).
         let before = text(x0: max(cb.minX, b.minX - 220), x1: b.minX - 1)
         if before.isEmpty { return true }
         return !RefParser.looksLikeProse(before)
     }
 
-    /// Rango horizontal a mostrar: la columna del destino si la página es de dos columnas (canal central vacío).
+    /// Horizontal range to show: the destination's column if the page has two columns (empty central gutter).
     static func columnRange(_ page: PDFPage, _ b: CGRect) -> ClosedRange<CGFloat> {
         let cb = page.bounds(for: .cropBox)
-        // Canal vertical vacío más ancho cerca del centro (±60 pt, 200 pt de alto): si mide ≥ 6 pt, hay dos columnas.
+        // Widest empty vertical gutter near the centre (±60 pt, 200 pt tall): if it measures ≥ 6 pt, there are two columns.
         var best: (len: CGFloat, mid: CGFloat)?, runStart: CGFloat?
         var x = cb.midX - 60
         while x <= cb.midX + 60 {
@@ -226,7 +226,7 @@ public final class DestinationResolver {
 }
 
 public enum RegionRenderer {
-    /// Dibuja `rect` (coords de página, sin girar) en un bitmap acotado en memoria, derecho aunque la página tenga /Rotate.
+    /// Draws `rect` (page coords, unrotated) into a bounded in-memory bitmap, upright even if the page has /Rotate.
     public static func image(page: PDFPage, rect: CGRect, maxPixelWidth: CGFloat = 1200, maxScale: CGFloat = 2) -> CGImage? {
         let cb = page.bounds(for: .cropBox)
         let d = PageGeometry.toDisplay(rect, cb: cb, rotation: PageGeometry.rotation(page))
@@ -238,14 +238,14 @@ public enum RegionRenderer {
                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.scaleBy(x: s, y: s)
-        // draw(with: .cropBox) coloca el origen de la caja (ya girada) en (0,0).
+        // draw(with: .cropBox) puts the origin of the (already rotated) box at (0,0).
         ctx.translateBy(x: -d.minX, y: -d.minY)
         page.draw(with: .cropBox, to: ctx)
         return ctx.makeImage()
     }
 
-    /// Recorte **vectorial**: un PDF de una página cuyo tamaño es el de `rect` y que dibuja solo esa región de la
-    /// página original (fondo blanco, derecho aunque haya /Rotate). Escala sin perder nitidez.
+    /// **Vector** crop: a one-page PDF the size of `rect` that draws only that region of the
+    /// original page (white background, upright even with /Rotate). Scales without losing sharpness.
     public static func pdfData(page: PDFPage, rect: CGRect) -> Data? {
         let cb = page.bounds(for: .cropBox)
         let d = PageGeometry.toDisplay(rect, cb: cb, rotation: PageGeometry.rotation(page))
@@ -263,9 +263,9 @@ public enum RegionRenderer {
         return data as Data
     }
 
-    /// Región a mostrar para un enlace interno: ancho completo, desde 60 pt por encima del punto de destino hasta
-    /// 150 pt por debajo (hyperref ancla ecuaciones y figuras un poco por encima de ellas). Un destino sin
-    /// coordenada ("no especificado") se toma como el inicio de la página.
+    /// Region to show for an internal link: full width, from 60 pt above the destination point to
+    /// 150 pt below (hyperref anchors equations and figures slightly above them). A destination without a
+    /// coordinate ("unspecified") is taken as the top of the page.
     public static func linkRegion(_ pt: CGPoint, page: PDFPage) -> CGRect {
         let cb = page.bounds(for: .cropBox)
         let known = pt.y.isFinite && abs(pt.y) < 1e6
@@ -274,13 +274,13 @@ public enum RegionRenderer {
         return CGRect(x: cb.minX, y: bottom, width: cb.width, height: max(top - bottom, 20))
     }
 
-    /// ¿La página tiene capa de texto? Si no (escaneado), un recorte vectorial arrastraría la imagen entera de la página.
+    /// Does the page have a text layer? If not (a scan), a vector crop would drag along the whole page image.
     public static func hasTextLayer(_ page: PDFPage) -> Bool {
         (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).count >= 20
     }
 
-    /// Recorte listo para mostrar: vectorial si la página tiene texto; en escaneados, bitmap a ~3x.
-    /// El tamaño de la imagen es el de la región en puntos.
+    /// Crop ready to show: vector if the page has text; for scans, a bitmap at ~3x.
+    /// The image size is the region's size in points.
     public static func crop(page: PDFPage, rect: CGRect) -> NSImage? {
         let d = PageGeometry.toDisplay(rect, cb: page.bounds(for: .cropBox), rotation: PageGeometry.rotation(page))
         if hasTextLayer(page), let data = pdfData(page: page, rect: rect), let rep = NSPDFImageRep(data: data) {

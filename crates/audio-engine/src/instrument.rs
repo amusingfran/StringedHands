@@ -18,7 +18,7 @@ pub struct SoundFontSynth {
 }
 
 pub enum Instrument {
-    /// Built-in plucked string ("Sintético"): no files, tiny.
+    /// Built-in plucked string ("Synthetic"): no files, tiny.
     Pluck(Synth),
     /// Any General MIDI SoundFont ("Realista", "Ligero" or one the user picks).
     SoundFont(Box<SoundFontSynth>),

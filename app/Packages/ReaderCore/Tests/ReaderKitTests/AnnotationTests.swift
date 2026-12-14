@@ -42,7 +42,7 @@ import ReaderKit
     }
 
     @Test func settingsSavedBeforeFavoritesStillLoad() throws {
-        // JSON de una versión anterior: sin la clave "favorites".
+        // JSON from an earlier version: without the "favorites" key.
         let old = #"{"colors":{"highlight":{"r":1,"g":0.9,"b":0,"a":0.5}},"recent":[{"r":0,"g":0,"b":1,"a":1}]}"#
         let s = try JSONDecoder().decode(AnnotationSettings.self, from: Data(old.utf8))
         #expect(s.favorites.isEmpty && s.recent.count == 1)
@@ -50,7 +50,7 @@ import ReaderKit
         let name = "test-\(UUID().uuidString)"; let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
         d.set(Data(old.utf8), forKey: "annotationSettings")
-        #expect(AnnotationSettingsStore(defaults: d).load().recent.count == 1)    // no cae a los valores por defecto
+        #expect(AnnotationSettingsStore(defaults: d).load().recent.count == 1)    // does not fall back to the defaults
     }
 
     @Test func storePersistsAndMergesAcrossInstances() {

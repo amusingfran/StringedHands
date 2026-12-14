@@ -2,8 +2,8 @@ import Foundation
 import CoreImage
 import CoreGraphics
 
-/// Inversión "inteligente": invierte la luminosidad pero conserva el tono (invertir + girar el matiz 180°),
-/// así el texto queda claro sobre fondo oscuro y los colores (resaltados, figuras) siguen siendo reconocibles.
+/// "Smart" inversion: inverts luminance but keeps hue (invert + rotate hue 180°),
+/// so text is light on a dark background and colours (highlights, figures) stay recognisable.
 public enum DarkPages {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -17,10 +17,10 @@ public enum DarkPages {
         return [invert, hue, tone]
     }
 
-    /// Filtros sin imagen de entrada, para `CALayer.filters` (se aplican en GPU, sin volver a renderizar).
+    /// Filters without an input image, for `CALayer.filters` (applied on the GPU, without re-rendering).
     public static func layerFilters() -> [CIFilter] { configured() }
 
-    /// Para imágenes ya renderizadas (recortes del popover de referencias).
+    /// For images already rendered (crops in the references popover).
     public static func apply(to image: CGImage) -> CGImage? {
         var ci = CIImage(cgImage: image)
         for f in configured() {
@@ -32,12 +32,12 @@ public enum DarkPages {
     }
 }
 
-/// Filtros por tono: nil para `.normal`. Todos son filtros de capa (GPU, sin volver a renderizar).
+/// Filters per tone: nil for `.normal`. All are layer filters (GPU, no re-rendering).
 public enum PageToneFilters {
-    /// Sepia: el blanco pasa a ≈ sRGB (0,96; 0,91; 0,80) y el negro sigue siendo negro; los colores conservan su tono.
+    /// Sepia: white becomes ≈ sRGB (0.96, 0.91, 0.80) and black stays black; colours keep their hue.
     public static let sepiaWhite: (r: CGFloat, g: CGFloat, b: CGFloat) = (0.96, 0.91, 0.80)
 
-    /// Core Image trabaja en RGB lineal: los factores son el blanco sepia (sRGB) pasado a lineal.
+    /// Core Image works in linear RGB: the factors are the sepia white (sRGB) converted to linear.
     private static func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
 
     private static func sepia() -> [CIFilter] {

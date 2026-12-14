@@ -5,7 +5,7 @@ import PDFKit
 import ReaderPDF
 
 @Suite struct CorePDFTests {
-    /// PDF sintético con texto real: PDFKit lo abre y encuentra la cadena en la página correcta.
+    /// Synthetic PDF with real text: PDFKit opens it and finds the string on the right page.
     @Test func pdfKitFindsTextInSyntheticPDF() throws {
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)

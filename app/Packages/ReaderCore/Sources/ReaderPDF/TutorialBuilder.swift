@@ -3,7 +3,7 @@ import AppKit
 import CoreText
 import PDFKit
 
-/// Maqueta el tutorial como PDF con CoreText: portada, una hoja nueva por tema, índice de temas (outline).
+/// Lays out the tutorial as a PDF with CoreText: cover, a new sheet per topic, topic outline.
 public enum TutorialBuilder {
     static let page = CGRect(x: 0, y: 0, width: 612, height: 792)
     static let margin: CGFloat = 64
@@ -52,7 +52,7 @@ public enum TutorialBuilder {
         ctx.textPosition = CGPoint(x: margin, y: 34); CTLineDraw(line, ctx)
     }
 
-    /// Dibuja `text` en tantas páginas como haga falta; devuelve la página (0-based) donde empezó.
+    /// Draws `text` over as many pages as needed; returns the page (0-based) where it started.
     private static func draw(_ text: NSAttributedString, ctx: CGContext, pageNo: inout Int) -> Int {
         let start = pageNo
         let fs = CTFramesetterCreateWithAttributedString(text)
@@ -78,7 +78,7 @@ public enum TutorialBuilder {
         guard let ctx = CGContext(tmp as CFURL, mediaBox: &box, info as CFDictionary) else { throw Failure.cannotCreate }
 
         var pageNo = 0
-        // Portada: título, subtítulo, introducción y contenido.
+        // Cover: title, subtitle, introduction and contents.
         let cover = NSMutableAttributedString()
         cover.append(NSAttributedString(string: TutorialContent.title + "\n", attributes: style(54, weight: .bold, color: accent, before: 90, after: 2)))
         cover.append(NSAttributedString(string: TutorialContent.subtitle + "\n", attributes: style(22, color: muted, after: 26)))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Puerta de "solo la primera vez": `consume()` devuelve true una única vez y lo recuerda.
+/// "First time only" gate: `consume()` returns true exactly once and remembers it.
 public struct FirstRunGate {
     private let defaults: UserDefaults
     private let key: String
@@ -8,7 +8,7 @@ public struct FirstRunGate {
 
     public var hasShown: Bool { defaults.bool(forKey: key) }
 
-    /// true la primera vez; false en adelante (también tras reiniciar la app).
+    /// true the first time; false afterwards (also after relaunching the app).
     @discardableResult
     public func consume() -> Bool {
         guard !defaults.bool(forKey: key) else { return false }

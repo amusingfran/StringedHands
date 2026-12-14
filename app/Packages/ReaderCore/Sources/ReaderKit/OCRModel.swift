@@ -1,9 +1,9 @@
 import Foundation
 import CoreGraphics
 
-// OCR opcional bajo demanda (decisión D6): solo Foundation y CoreGraphics. El motor (Vision) vive en ReaderPDF.
+// Optional on-demand OCR (decision D6): Foundation and CoreGraphics only. The engine (Vision) lives in ReaderPDF.
 
-/// Una línea reconocida. El rectángulo está en espacio de página PDF sin girar y absoluto (el de PDFKit), origen abajo-izquierda.
+/// A recognised line. The rectangle is in unrotated, absolute PDF page space (PDFKit's), origin bottom-left.
 public struct OCRLine: Codable, Equatable, Sendable {
     public var text: String
     public var x: Double, y: Double, w: Double, h: Double
@@ -14,7 +14,7 @@ public struct OCRLine: Codable, Equatable, Sendable {
     public var rect: CGRect { CGRect(x: x, y: y, width: w, height: h) }
 }
 
-/// Resultado de una página, tal como se guarda en `ocr/<documentID>/<página>.json`.
+/// Result for a page, as saved in `ocr/<documentID>/<page>.json`.
 public struct OCRPage: Codable, Equatable, Sendable {
     public static let currentVersion = 1
     public var version: Int
@@ -23,18 +23,18 @@ public struct OCRPage: Codable, Equatable, Sendable {
     public init(page: Int, lines: [OCRLine], version: Int = OCRPage.currentVersion) { self.version = version; self.page = page; self.lines = lines }
 }
 
-/// Coincidencia de una búsqueda dentro de una línea.
+/// A search match within a line.
 public struct OCRMatch: Equatable, Sendable {
     public var lineIndex: Int
     public var rect: CGRect
 }
 
 public enum OCRText {
-    /// Minúsculas y sin diacríticos (para comparar).
+    /// Lowercase without diacritics (for comparison).
     public static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 
-    /// Coincidencias de `query` (sin distinguir mayúsculas ni acentos) dentro de cada línea. El rectángulo es la parte de la
-    /// línea proporcional a los caracteres coincidentes (Vision da una caja por línea, no por letra). No cruza saltos de línea.
+    /// Matches of `query` (ignoring case and accents) within each line. The rectangle is the part of the
+    /// line proportional to the matching characters (Vision gives one box per line, not per letter). Doesn't cross line breaks.
     public static func matches(in lines: [OCRLine], query: String) -> [OCRMatch] {
         let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !q.isEmpty else { return [] }
@@ -55,7 +55,7 @@ public enum OCRText {
         return out
     }
 
-    /// Líneas en orden de lectura: de arriba abajo; a igual altura (misma línea visual), de izquierda a derecha.
+    /// Lines in reading order: top to bottom; at equal height (same visual line), left to right.
     public static func readingOrder(_ lines: [OCRLine]) -> [OCRLine] {
         lines.sorted { a, b in
             let tol = 0.5 * min(a.h, b.h)
@@ -64,7 +64,7 @@ public enum OCRText {
         }
     }
 
-    /// Líneas que toca el rectángulo: cubre al menos el 30 % de su altura y algo de su anchura.
+    /// Lines the rectangle touches: covers at least 30 % of their height and some of their width.
     public static func lines(intersecting rect: CGRect, in lines: [OCRLine]) -> [OCRLine] {
         let hit = lines.filter { l in
             let i = l.rect.intersection(rect)
@@ -73,21 +73,21 @@ public enum OCRText {
         return readingOrder(hit)
     }
 
-    /// Texto de las líneas que toca el rectángulo, unido como un párrafo (guiones de fin de línea resueltos).
+    /// Text of the lines the rectangle touches, joined as one paragraph (end-of-line hyphens resolved).
     public static func text(in rect: CGRect, lines: [OCRLine]) -> String {
         ReflowBuilder.joinLines(Self.lines(intersecting: rect, in: lines).map(\.text))
     }
 
-    /// Rectángulo que envuelve a las líneas (nil si no hay).
+    /// Rectangle enclosing the lines (nil if none).
     public static func union(_ lines: [OCRLine]) -> CGRect? {
         let u = lines.map(\.rect).reduce(CGRect.null) { $0.union($1) }
         return u.isNull ? nil : u
     }
 
-    /// Párrafos de una página reconocida: las líneas se ordenan de arriba abajo y un hueco vertical mayor que
-    /// 0,7 veces la altura de línea típica abre párrafo nuevo. Se descartan números de página sueltos y cabeceras/pies
-    /// cortos en los márgenes (7 % superior, 5 % inferior de `pageRect`). Las líneas con confianza menor que `minConfidence`
-    /// (ecuaciones) y sus etiquetas se agrupan en recortes de la página, no en texto. Una sola columna.
+    /// Paragraphs of a recognised page: lines are sorted top to bottom, and a vertical gap larger than
+    /// 0.7 times the typical line height starts a new paragraph. Stray page numbers and short headers/footers
+    /// in the margins (top 7 %, bottom 5 % of `pageRect`) are dropped. Lines with confidence below `minConfidence`
+    /// (equations) and their labels are grouped into page crops, not text. Single column.
     public static func blocks(lines: [OCRLine], pageRect: CGRect?, minConfidence: Float = 0.6) -> [ReflowBlock] {
         var ls = readingOrder(lines.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         if let pr = pageRect, pr.height > 0 {
@@ -102,7 +102,7 @@ public enum OCRText {
         guard !ls.isEmpty else { return [] }
         let hs = ls.map(\.h).sorted()
         let body = hs[hs.count / 2]
-        // Líneas dudosas (ecuaciones, símbolos): confianza baja, o una etiqueta «(3.2.1)» a la altura de una de ellas
+        // Doubtful lines (equations, symbols): low confidence, or a "(3.2.1)" label level with one of them
         let tag = try! Regex(#"^\(\d+(?:\.\d+)*[a-z]?\)$"#)
         let low = ls.map { $0.confidence < minConfidence }
         var isLow = low
@@ -142,7 +142,7 @@ public enum OCRText {
     }
 }
 
-/// Política de la caché de disco: tope total y qué carpetas de libro borrar (las modificadas hace más tiempo primero).
+/// Disk cache policy: total cap and which book folders to delete (least recently modified first).
 public enum OCRCachePolicy {
     public struct Folder: Equatable, Sendable {
         public var name: String, bytes: Int, modified: Date
@@ -151,7 +151,7 @@ public enum OCRCachePolicy {
     public static let capBytes = 200 * 1024 * 1024
     public static let targetBytes = 150 * 1024 * 1024
 
-    /// Carpetas a borrar para volver por debajo de `target` si el total supera `cap`; `keep` (el libro abierto) se salva el último.
+    /// Folders to delete to get back under `target` if the total exceeds `cap`; `keep` (the open book) goes last.
     public static func foldersToDelete(_ folders: [Folder], cap: Int = capBytes, target: Int = targetBytes, keep: String? = nil) -> [String] {
         var total = folders.reduce(0) { $0 + $1.bytes }
         guard total > cap else { return [] }
@@ -167,7 +167,7 @@ public enum OCRCachePolicy {
     }
 }
 
-/// LRU pequeña (páginas recientes en memoria).
+/// Small LRU (recent pages in memory).
 public struct OCRMemoryLRU: Sendable {
     public let capacity: Int
     public private(set) var order: [Int] = []
@@ -186,8 +186,8 @@ public struct OCRMemoryLRU: Sendable {
     public mutating func removeAll() { order = []; items = [:] }
 }
 
-/// Mensaje de una línea del ayudante `readerocr` (stdout). `warming`/`ready`: preparación de Vision al arrancar;
-/// `start N`/`done N`/`fail N`: una petición (página en base 0).
+/// One-line message from the `readerocr` helper (stdout). `warming`/`ready`: Vision warming up at launch;
+/// `start N`/`done N`/`fail N`: one request (0-based page).
 public enum OCRHelperMessage: Equatable, Sendable {
     case warming, ready
     case start(Int), done(Int), fail(Int)
@@ -214,7 +214,7 @@ public enum OCRHelperMessage: Equatable, Sendable {
     }
 }
 
-/// Lo que la interfaz muestra del OCR: preparando Vision, reconociendo una página o nada.
+/// What the interface shows about OCR: preparing Vision, recognising a page, or nothing.
 public enum OCRPhase: Equatable, Sendable {
     case idle, warming
     case recognizing(Int)

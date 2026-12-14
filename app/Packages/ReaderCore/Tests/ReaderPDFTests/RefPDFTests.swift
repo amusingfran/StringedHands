@@ -5,7 +5,7 @@ import PDFKit
 import ReaderPDF
 
 @Suite struct RefPDFTests {
-    // PDF sintético: pág 0 cita, pág 2 define.
+    // Synthetic PDF: page 0 cites, page 2 defines.
     func makeDoc() throws -> PDFDocument {
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -31,10 +31,10 @@ import ReaderPDF
         let r = DestinationResolver(document: doc)
         let refs = RefParser.find(in: doc.page(at: 0)!.string ?? "")
         func dest(_ key: String) -> Destination? { refs.first { $0.key == key }.flatMap { r.resolve($0) } }
-        #expect(dest("equation:3.14")?.page == 2)            // ignora la cita en la pág 0 (no está en el margen)
-        #expect(dest("figure:2")?.page == 2)                 // ignora "Fig. 2" de la pág 0 (no empieza línea)
+        #expect(dest("equation:3.14")?.page == 2)            // ignores the citation on page 0 (not in the margin)
+        #expect(dest("figure:2")?.page == 2)                 // ignores "Fig. 2" on page 0 (doesn't start a line)
         #expect(dest("section:2.1")?.page == 2)
-        #expect(dest("chapter:5") == nil)                    // no existe definición: nil, sin fallar
+        #expect(dest("chapter:5") == nil)                    // no definition exists: nil, without failing
     }
 
     @Test func rendererProducesNonBlankImage() throws {
@@ -45,10 +45,10 @@ import ReaderPDF
         let img = try #require(RegionRenderer.image(page: page, rect: d.rect))
         #expect(img.width > 100 && img.height > 50)
         let data = try #require(img.dataProvider?.data as Data?)
-        #expect(data.contains { $0 < 128 })                  // hay píxeles oscuros: texto dibujado
+        #expect(data.contains { $0 < 128 })                  // there are dark pixels: drawn text
     }
 
-    /// El recorte del popover es un PDF de una página: conserva el texto (vectorial) y mide lo que la región.
+    /// The popover crop is a one-page PDF: it keeps the (vector) text and is the size of the region.
     @Test func vectorCropKeepsTextAndSize() throws {
         let doc = try makeDoc()
         let page = try #require(doc.page(at: 2))
@@ -68,7 +68,7 @@ import ReaderPDF
 }
 
 @Suite struct CitationPDFTests {
-    /// Pág 0 cita; págs 1-2 con encabezado «References» y entradas (numeradas y autor–año con sangría francesa).
+    /// Page 0 cites; pages 1-2 with a "References" heading and entries (numbered and author–year with a hanging indent).
     func makeDoc() throws -> PDFDocument {
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -98,7 +98,7 @@ import ReaderPDF
         let cs = r.detailed(ref("2"), from: 0)
         let c = try #require(cs.first)
         #expect(c.destination.page == 1 && c.strict)
-        // Cubre sus dos líneas (y 600 y 586) pero no «[3]» (y 566) ni «[1]» (y 620).
+        // Covers its two lines (y 600 and 586) but not "[3]" (y 566) or "[1]" (y 620).
         #expect(c.destination.rect.maxY > 600 && c.destination.rect.minY < 586)
         #expect(c.destination.rect.minY > 568 && c.destination.rect.maxY < 620)
         #expect(r.resolve(ref("99")) == nil)

@@ -1,16 +1,16 @@
 import Foundation
 
-/// Tono de las páginas: normal, sepia (papel cálido) u oscuro (luminosidad invertida).
+/// Page tone: normal, sepia (warm paper) or dark (inverted luminance).
 public enum PageTone: String, Codable, CaseIterable, Sendable { case normal, sepia, dark }
 
-/// Preferencia de tono de página, persistida en UserDefaults. `darkPages` se mantiene como vista de compatibilidad.
+/// Page tone preference, persisted in UserDefaults. `darkPages` is kept as a compatibility view.
 public struct PagePreferences {
     private let defaults: UserDefaults
     private static let key = "darkPages"
     private static let toneKey = "pageTone"
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// Si no hay "pageTone" guardado, se migra del antiguo booleano "darkPages".
+    /// If no "pageTone" is saved, migrate from the old "darkPages" boolean.
     public var tone: PageTone {
         get {
             if let s = defaults.string(forKey: Self.toneKey), let t = PageTone(rawValue: s) { return t }

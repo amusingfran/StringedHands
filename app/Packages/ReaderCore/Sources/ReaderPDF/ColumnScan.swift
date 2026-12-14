@@ -1,11 +1,11 @@
 import Foundation
 import PDFKit
 
-/// Columnas de una página por píxeles (sirve también con escaneados): un bitmap gris pequeño, perfil de tinta vertical
-/// sobre el 70 % central del contenido (ignora títulos, cabeceras y pies a todo el ancho) y `ColumnLayout`.
+/// Columns of a page by pixels (also works with scans): a small grey bitmap, vertical ink profile
+/// over the central 70 % of the content (ignores full-width titles, headers and footers) and `ColumnLayout`.
 public enum ColumnScan {
-    /// Rectángulos de columna en coordenadas de página (sin girar), dentro de la caja de recorte y con la altura del contenido.
-    /// Vacío si la página está en blanco; un solo rectángulo si no hay dos columnas.
+    /// Column rectangles in page coordinates (unrotated), inside the crop box and with the content height.
+    /// Empty if the page is blank; a single rectangle if there aren't two columns.
     public static func columns(of page: PDFPage, sampleWidth: CGFloat = 300) -> [CGRect] {
         let cb = page.bounds(for: .cropBox)
         guard cb.width > 1, cb.height > 1 else { return [] }
@@ -38,7 +38,7 @@ public enum ColumnScan {
         }
         let rows = Double(max(1, min(y1, h) - y0))
         let cols = ColumnLayout.columns(ink: ink.map { $0 / rows })
-        let top = h - 1 - maxY                                   // origen abajo, como la página
+        let top = h - 1 - maxY                                   // origin at the bottom, like the page
         return cols.map { c in
             let x = (CGFloat(minX) + CGFloat(c.lowerBound) * CGFloat(cw)) / s
             let wd = CGFloat(c.upperBound - c.lowerBound) * CGFloat(cw) / s

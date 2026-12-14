@@ -3,7 +3,7 @@ import Foundation
 import ReaderKit
 
 @Suite struct ColumnLayoutTests {
-    /// Perfil de 200 franjas: tinta (0.3) en los rangos dados, vacío fuera.
+    /// 200-strip profile: ink (0.3) in the given ranges, empty outside.
     func profile(_ inked: [Range<Int>], n: Int = 200, level: Double = 0.3) -> [Double] {
         var p = [Double](repeating: 0, count: n)
         for r in inked { for i in r { p[i] = level } }
@@ -28,7 +28,7 @@ import ReaderKit
     }
 
     @Test func gutterOutsideBandIsOneColumn() {
-        let c = ColumnLayout.columns(ink: profile([10..<40, 55..<190]))     // canal en 0.20…0.275: es una sangría, no columnas
+        let c = ColumnLayout.columns(ink: profile([10..<40, 55..<190]))     // gutter at 0.20…0.275: it's an indent, not columns
         #expect(c.count == 1)
     }
 
@@ -53,7 +53,7 @@ import ReaderKit
         let cols: [ClosedRange<Double>] = [0.05...0.475, 0.525...0.95]
         #expect(ColumnLayout.index(of: 0.2, in: cols) == 0)
         #expect(ColumnLayout.index(of: 0.8, in: cols) == 1)
-        #expect(ColumnLayout.index(of: 0.49, in: cols) == 0)      // en el canal: la más cercana
+        #expect(ColumnLayout.index(of: 0.49, in: cols) == 0)      // in the gutter: the nearest
         #expect(ColumnLayout.index(of: 0.51, in: cols) == 1)
         #expect(ColumnLayout.index(of: 0.3, in: [0...1]) == 0)
     }

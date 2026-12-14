@@ -2,7 +2,7 @@ import AppKit
 import os
 import SwiftUI
 
-/// DESIGN-v3.md tokens ("Estudio Cromático"). Every colour has a light and a dark value and resolves
+/// Design tokens. Every colour has a light and a dark value and resolves
 /// with the system appearance; nothing else in the app hard-codes a colour. Existing v1/v2 names are
 /// preserved so parallel modules (Fretboard) compile unchanged.
 public struct RGBA: Sendable, Hashable {

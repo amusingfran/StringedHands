@@ -2,7 +2,7 @@ import Testing
 import ReaderKit
 
 struct TabSetTests {
-    /// Tres pestañas a, b, c con c a la vista.
+    /// Three tabs a, b, c with c shown.
     func three() -> (TabSet, Int, Int, Int) {
         var t = TabSet()
         let a = t.open(), b = t.open(), c = t.open()
@@ -32,7 +32,7 @@ struct TabSetTests {
         t.drop(c, on: .right)                 // a | c, activo c
         #expect(t.shown == [a, c] && t.active == 1)
         t.show(a)
-        #expect(t.shown == [a, c] && t.active == 0)   // ya visible: solo foco
+        #expect(t.shown == [a, c] && t.active == 0)   // already visible: focus only
         t.show(b)
         #expect(t.shown == [b, c] && t.active == 0)   // oculta: ocupa el panel activo
     }
@@ -67,9 +67,9 @@ struct TabSetTests {
         #expect(r5)        // a | b, c queda abierta
         #expect(t.shown == [a, b] && t.order == [a, b, c] && t.active == 1)
         let r6 = t.drop(b, on: .left)
-        #expect(r6)         // ya estaba en el otro lado: se intercambian
+        #expect(r6)         // already on the other side: they swap
         #expect(t.shown == [b, a] && t.active == 0)
-        #expect(!t.canDrop(b, on: .left))     // ya está ahí
+        #expect(!t.canDrop(b, on: .left))     // already there
         #expect(t.canDrop(b, on: .right))
     }
 
@@ -80,7 +80,7 @@ struct TabSetTests {
         #expect(r7)
         #expect(t.shown == [a] && t.active == 0 && t.order == [a, b, c])
         let r8 = t.closeSide(0)
-        #expect(!r8)              // sin división no hay nada que cerrar
+        #expect(!r8)              // without a split there is nothing to close
         t.drop(c, on: .left); t.drop(b, on: .right)   // c | b
         let r9 = t.closeSide(0)
         #expect(r9)
@@ -94,7 +94,7 @@ struct TabSetTests {
         let r10 = t.unsplit()
         #expect(r10)
         #expect(t.shown == [a] && t.order.contains(c))
-        t.drop(c, on: .right); t.activateSlot(0)   // a | c con el foco a la izquierda: queda a
+        t.drop(c, on: .right); t.activateSlot(0)   // a | c with focus on the left: a remains
         let r11 = t.unsplit()
         #expect(r11 && t.shown == [a])
     }
@@ -125,9 +125,9 @@ struct TabSetTests {
         var (t, a, b, c) = three()
         t.show(b)
         t.close(b)
-        #expect(t.shown == [c] && t.order == [a, c])     // la de la derecha
+        #expect(t.shown == [c] && t.order == [a, c])     // the right one
         t.close(c)
-        #expect(t.shown == [a])                          // no hay derecha: la de la izquierda
+        #expect(t.shown == [a])                          // no right one: the left one
         t.close(a)
         #expect(t.isEmpty && t.shown.isEmpty && t.activeTab == nil)
     }
@@ -142,7 +142,7 @@ struct TabSetTests {
     @Test func selectOffsetWrapsAndNumbersMapToOrder() {
         var (t, a, b, c) = three()
         t.select(offset: 1)
-        #expect(t.activeTab == a)             // c -> a (en círculo)
+        #expect(t.activeTab == a)             // c -> a (wrapping)
         t.select(offset: -1)
         #expect(t.activeTab == c)
         let r12 = t.select(number: 2)
@@ -150,7 +150,7 @@ struct TabSetTests {
         let r13 = t.select(number: 5)
         #expect(!r13)
         let r14 = t.select(number: 9)
-        #expect(r14 && t.activeTab == c)     // ⌘9 = última
+        #expect(r14 && t.activeTab == c)     // ⌘9 = last
         let r15 = t.select(number: 0)
         #expect(!r15)
     }

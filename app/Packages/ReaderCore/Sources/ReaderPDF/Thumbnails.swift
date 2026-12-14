@@ -4,7 +4,7 @@ import AppKit
 import PDFKit
 
 extension ThumbnailMath {
-    /// Alto / ancho de la página tal como se ve (con la rotación aplicada).
+    /// Page height / width as displayed (with rotation applied).
     public static func aspect(of page: PDFPage) -> CGFloat {
         let b = page.bounds(for: .cropBox)
         guard b.width > 0, b.height > 0 else { return 11.0 / 8.5 }
@@ -13,13 +13,13 @@ extension ThumbnailMath {
     }
 }
 
-/// Caché LRU con tope en BYTES (no en número de imágenes): garantiza el techo de RAM de las miniaturas.
+/// LRU cache capped in BYTES (not image count): guarantees the RAM ceiling for thumbnails.
 public final class ThumbnailCache {
     public struct Entry { public let image: CGImage; public let bucket: Int }
     public let byteLimit: Int
     public private(set) var bytes = 0
     private var entries: [Int: Entry] = [:]
-    private var order: [Int] = []          // el último es el más reciente
+    private var order: [Int] = []          // the last is the most recent
     public var count: Int { entries.count }
 
     public init(byteLimit: Int) { self.byteLimit = byteLimit }
@@ -35,7 +35,7 @@ public final class ThumbnailCache {
     public func set(_ image: CGImage, bucket: Int, for page: Int) {
         if let old = entries[page] { bytes -= Self.cost(old.image); order.removeAll { $0 == page } }
         entries[page] = Entry(image: image, bucket: bucket); order.append(page); bytes += Self.cost(image)
-        while bytes > byteLimit, order.count > 1 {        // siempre conserva la última imagen aunque sola supere el tope
+        while bytes > byteLimit, order.count > 1 {        // always keeps the last image even if it alone exceeds the cap
             let victim = order.removeFirst()
             if let e = entries.removeValue(forKey: victim) { bytes -= Self.cost(e.image) }
         }
@@ -45,7 +45,7 @@ public final class ThumbnailCache {
 }
 
 public enum ThumbnailRenderer {
-    /// Renderiza la página con el ancho en píxeles pedido y la proporción exacta de la página.
+    /// Renders the page at the requested pixel width and the page's exact aspect ratio.
     public static func render(page: PDFPage, pixelWidth: Int) -> CGImage? {
         guard pixelWidth > 0 else { return nil }
         let aspect = ThumbnailMath.aspect(of: page)
@@ -60,7 +60,7 @@ public enum ThumbnailRenderer {
             ctx.translateBy(x: -cb.minX, y: -cb.minY)
             page.draw(with: .cropBox, to: ctx)
         } else {
-            // Páginas rotadas: PDFKit se encarga de la orientación.
+            // Rotated pages: PDFKit handles the orientation.
             let img = page.thumbnail(of: NSSize(width: w, height: h), for: .cropBox)
             guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
             ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Navegación circular sobre N resultados de búsqueda.
+/// Circular navigation over N search results.
 public struct SearchCursor: Equatable {
     public private(set) var count: Int
     public private(set) var index: Int?
@@ -10,14 +10,14 @@ public struct SearchCursor: Equatable {
         self.index = count > 0 ? 0 : nil
     }
 
-    /// Empieza en un resultado concreto (se acota al rango válido).
+    /// Starts at a given result (clamped to the valid range).
     public init(count: Int, startingAt index: Int) {
         self.count = count
         self.index = count > 0 ? min(max(index, 0), count - 1) : nil
     }
 
-    /// Primer resultado en la página `page` o posterior (con vuelta al principio): para abrir la búsqueda
-    /// cerca de donde estás leyendo en vez de saltar siempre al principio del documento.
+    /// First result on page `page` or later (wrapping to the start): to open the search
+    /// near where you're reading instead of always jumping to the start of the document.
     public static func firstIndex(onOrAfterPage page: Int, resultPages: [Int]) -> Int? {
         guard !resultPages.isEmpty else { return nil }
         return resultPages.firstIndex { $0 >= page } ?? 0
@@ -36,7 +36,7 @@ public struct SearchCursor: Equatable {
     }
 }
 
-/// Texto de estado de la búsqueda ("3 de 27", "Buscando…", "Sin coincidencias").
+/// Search status text ("3 of 27", "Searching…", "No matches").
 public enum SearchStatus {
     public static func text(query: String, searching: Bool, index: Int?, count: Int, bundle: Bundle? = nil) -> String {
         guard !query.isEmpty else { return "" }

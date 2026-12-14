@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import StringHubDesign
 
-/// DESIGN-v3.md §2 contrast claims, checked in both appearances (WCAG AA: 4.5 text/primary icons, 3.0 graphics).
+/// Design-token contrast claims, checked in both appearances (WCAG AA: 4.5 text/primary icons, 3.0 graphics).
 @Suite struct ContrastTests {
     static let pairs: [(Token, Token, Double)] = [
         (Tokens.inkPrimary, Tokens.surfaceCanvas, 4.5),

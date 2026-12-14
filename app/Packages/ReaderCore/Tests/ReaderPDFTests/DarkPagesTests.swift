@@ -24,7 +24,7 @@ import ReaderPDF
 
     @Test func hueIsPreserved() throws {
         let y = pixel(try #require(DarkPages.apply(to: solid(1, 0.9, 0))))     // amarillo (resaltado)
-        #expect(y.r > y.b + 40 && y.g > y.b + 40)                              // sigue siendo amarillento
+        #expect(y.r > y.b + 40 && y.g > y.b + 40)                              // still yellowish
     }
 }
 

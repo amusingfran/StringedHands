@@ -1,9 +1,9 @@
 import AppKit
 
-/// Ventana que atiende ⌘L, ⌘[ y ⌘] ella misma: con la barra de herramientas actual los atajos de menú
-/// de la entrada «Ir» no llegaban a su acción (se comprobó registrando los eventos de teclado).
+/// Window that handles ⌘L, ⌘[ and ⌘] itself: with the current toolbar the menu shortcuts
+/// of the "Go" item didn't reach their action (confirmed by logging key events).
 public final class ReaderWindow: NSWindow {
-    /// Atajos ⌘ + tecla (sin Mayús, ⌥ ni ⌃) → acción.
+    /// ⌘ + key shortcuts (without Shift, ⌥ or ⌃) → action.
     public var commandShortcuts: [String: () -> Void] = [:]
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {

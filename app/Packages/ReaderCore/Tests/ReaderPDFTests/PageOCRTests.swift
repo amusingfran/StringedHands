@@ -4,7 +4,7 @@ import PDFKit
 @testable import ReaderPDF
 
 @Suite struct PageOCRTests {
-    /// PDF de una página con una imagen (sin capa de texto): una línea de texto dibujada y rasterizada.
+    /// One-page PDF with an image (no text layer): a text line drawn and rasterised.
     func scannedPDF() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ocr-\(UUID().uuidString).pdf")
         let w = 612, h = 792
@@ -31,14 +31,14 @@ import PDFKit
         let lines = ocr.textBlocking(page: 0)
         let first = try #require(lines.first, "Cold OCR returned no text lines")
         #expect(lines.contains { $0.text.lowercased().contains("quantum") })
-        // Caché en disco con la ruta documentada, y una instancia nueva la lee sin reconocer
+        // Disk cache at the documented path, and a new instance reads it without recognising
         #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("doc1/0.json").path))
         let again = PageOCR(url: url, documentID: "doc1", cacheRoot: root)
         #expect(again.cachedLines(for: 0)?.count == lines.count)
-        // Rectángulo en espacio de página: dentro de la caja
+        // Rectangle in page space: inside the box
         let r = first.rect
         #expect(CGRect(x: 0, y: 0, width: 612, height: 792).contains(r))
-        #expect(r.minY > 500 && r.minY < 600)       // dibujada a y=1100 px de 1584 = 550 pt desde abajo
+        #expect(r.minY > 500 && r.minY < 600)       // drawn at y=1100 px of 1584 = 550 pt from the bottom
     }
 
     @Test func searchWalkFindsAndStops() async throws {
@@ -81,19 +81,19 @@ import PDFKit
         #expect(left == ["c"])
     }
 
-    /// Las anotaciones temporales del OCR (`reader-ocr-*`) no son registros: ni se sincronizan, ni se exportan, ni salen en listas.
+    /// Temporary OCR annotations (`reader-ocr-*`) aren't records: not synced, exported or listed.
     @Test func temporaryOCRAnnotationsAreNeverOurs() throws {
         let url = scannedPDF(); defer { try? FileManager.default.removeItem(at: url) }
         let doc = try #require(PDFDocument(url: url)), page = try #require(doc.page(at: 0))
         let tmp = PDFAnnotation(bounds: CGRect(x: 10, y: 10, width: 50, height: 20), forType: .square, withProperties: nil)
         tmp.userName = "reader-ocr-hit"
         page.addAnnotation(tmp)
-        #expect(AnnotationRenderer.isOurs(tmp) == nil)            // no es un registro: las listas y el almacén filtran por esto
-        // sync con registros reales ni la borra ni la duplica
+        #expect(AnnotationRenderer.isOurs(tmp) == nil)            // not a record: lists and the store filter by this
+        // sync with real records neither deletes nor duplicates it
         let rec = AnnotationRecord(kind: .highlight, page: 0, boxes: [CGRect(x: 0, y: 0, width: 5, height: 5)], color: RGBA(1, 1, 0, 0.5))
         AnnotationRenderer.sync([rec], into: doc)
         #expect(page.annotations.filter { ($0.userName ?? "").hasPrefix("reader-ocr") }.count == 1)
-        // La exportación parte del archivo original, no del documento de la interfaz: no lleva la temporal
+        // Export starts from the original file, not the interface's document: it doesn't carry the temporary one
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("exp-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: out) }
         try AnnotationExporter.export(source: url, records: [rec], to: out)

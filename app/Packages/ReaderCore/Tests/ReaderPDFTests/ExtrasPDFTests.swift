@@ -6,7 +6,7 @@ import ReaderPDF
 
 @Suite struct ExtrasPDFTests {
     @Test func contentRectFindsInk() throws {
-        // PDF de una página con un rectángulo negro conocido.
+        // One-page PDF with a known black rectangle.
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 400, height: 500)
         let ctx = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
@@ -21,7 +21,7 @@ import ReaderPDF
 }
 
 @Suite struct CropBoxTests {
-    /// PDF 400×500 con un cuadrado negro en (150,150,20,20) y cropBox desplazada a (100,100,200,200).
+    /// 400×500 PDF with a black square at (150,150,20,20) and the cropBox moved to (100,100,200,200).
     private func makeDoc() -> PDFDocument {
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 400, height: 500)
@@ -35,7 +35,7 @@ import ReaderPDF
 
     @Test func regionRendererWithOffsetCropBox() throws {
         let page = makeDoc().page(at: 0)!
-        // Región en coordenadas de página que contiene el cuadrado: x 140..180, y 140..180.
+        // Region in page coordinates containing the square: x 140..180, y 140..180.
         let cg = try #require(RegionRenderer.image(page: page, rect: CGRect(x: 140, y: 140, width: 40, height: 40)))
         let s = CGFloat(cg.width) / 40
         let ctx = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
@@ -43,10 +43,10 @@ import ReaderPDF
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
         func dark(_ x: CGFloat, _ yFromBottom: CGFloat) -> Bool {
-            let row = cg.height - 1 - Int(yFromBottom * s)      // el buffer del contexto tiene la fila 0 arriba
+            let row = cg.height - 1 - Int(yFromBottom * s)      // the context buffer has row 0 at the top
             return px[(row * cg.width + Int(x * s)) * 4] < 60
         }
-        #expect(dark(20, 20))        // centro del cuadrado (page 160,160 → región 20,20)
+        #expect(dark(20, 20))        // centre of the square (page 160,160 → region 20,20)
         #expect(!dark(5, 5))
     }
 
@@ -70,7 +70,7 @@ import ReaderPDF
             page.rotation = rot
             let r = try #require(AutoCrop.contentRect(of: page))
             #expect(abs(r.minX - 40) < 4 && abs(r.minY - 60) < 4 && abs(r.width - 100) < 6 && abs(r.height - 50) < 6, "rot \(rot): \(r)")
-            // El recorte debe mostrar el rectángulo negro, derecho o girado, pero con contenido.
+            // The crop must show the black rectangle, upright or rotated, but with content.
             let cg = try #require(RegionRenderer.image(page: page, rect: CGRect(x: 40, y: 60, width: 100, height: 50)))
             #expect(cg.width > 0)
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Enlaces profundos `reader://open?path=…&page=N&x=…&y=…` que abren el PDF en una coordenada exacta.
+/// Deep links `reader://open?path=…&page=N&x=…&y=…` that open the PDF at an exact coordinate.
 public enum DeepLink {
     public static func make(path: String, page: Int, x: Double = 0, y: Double = 0) -> URL? {
         var c = URLComponents(); c.scheme = "reader"; c.host = "open"
@@ -26,7 +26,7 @@ public enum AnnotationMarkdown {
         return L("color." + named.min { d($0.1, c) < d($1.1, c) }!.0, bundle: bundle)
     }
 
-    /// Una sección por color (el color es la categoría semántica); dentro, orden de página. `snippet` da el texto subrayado.
+    /// One section per colour (the colour is the semantic category); inside, page order. `snippet` gives the underlined text.
     public static func render(title: String, path: String, records: [AnnotationRecord],
                               bundle: Bundle? = nil, snippet: (AnnotationRecord) -> String) -> String {
         var out = "# \(title)\n\n"

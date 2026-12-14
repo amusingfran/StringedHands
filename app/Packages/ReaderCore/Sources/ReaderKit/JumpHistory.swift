@@ -1,6 +1,6 @@
 import Foundation
 
-/// Posición en el documento: página (0-based) y punto en coordenadas de página.
+/// Position in the document: page (0-based) and point in page coordinates.
 public struct Location: Equatable, Codable, Sendable {
     public var page: Int
     public var x: Double
@@ -8,7 +8,7 @@ public struct Location: Equatable, Codable, Sendable {
     public init(page: Int, x: Double = 0, y: Double = 0) { self.page = page; self.x = x; self.y = y }
 }
 
-/// Historial de saltos estilo navegador: atrás / adelante.
+/// Browser-style jump history: back / forward.
 public struct JumpHistory {
     public private(set) var back: [Location] = []
     public private(set) var forward: [Location] = []
@@ -19,7 +19,7 @@ public struct JumpHistory {
     public var canGoBack: Bool { !back.isEmpty }
     public var canGoForward: Bool { !forward.isEmpty }
 
-    /// Registra la posición previa a un salto. Un salto nuevo descarta el "adelante".
+    /// Records the position before a jump. A new jump discards "forward".
     public mutating func recordJump(from origin: Location) {
         if back.last != origin {
             back.append(origin)
@@ -41,8 +41,8 @@ public struct JumpHistory {
     }
 }
 
-/// Detecta "scrolls grandes": cuando la posición estable (tras una pausa) queda a más de
-/// `threshold` páginas de la posición estable anterior, devuelve el origen para registrarlo.
+/// Detects "big scrolls": when the settled position (after a pause) lands more than
+/// `threshold` pages from the previous settled position, returns the origin to record it.
 public struct ScrollJumpDetector {
     public let threshold: Int
     public private(set) var anchor: Location?

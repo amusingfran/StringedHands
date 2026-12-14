@@ -16,7 +16,7 @@ import ReaderPDF
         #expect(w.performKeyEquivalent(with: key("[", .command, window: w)))
         #expect(w.performKeyEquivalent(with: key("]", .command, window: w)))
         #expect(fired == ["l", "[", "]"])
-        // Con otros modificadores o sin ⌘ no actúa: no roba ⇧⌘L ni la letra "l" suelta.
+        // With other modifiers or without ⌘ it does nothing: it doesn't steal ⇧⌘L or a bare "l".
         #expect(!w.performKeyEquivalent(with: key("l", [.command, .shift], window: w)))
         #expect(!w.performKeyEquivalent(with: key("l", [], window: w)))
         #expect(!w.performKeyEquivalent(with: key("x", .command, window: w)))

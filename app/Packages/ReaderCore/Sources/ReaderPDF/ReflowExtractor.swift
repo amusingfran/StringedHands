@@ -2,10 +2,10 @@ import Foundation
 import PDFKit
 import CoreGraphics
 
-/// Extrae de una página con capa de texto las líneas (PDFKit) y los bloques reajustables (`ReflowBlock`).
-/// Sin OCR ni Vision: si la página no tiene texto, no hay bloques.
+/// Extracts from a page with a text layer its lines (PDFKit) and reflowable blocks (`ReflowBlock`).
+/// No OCR or Vision: if the page has no text, there are no blocks.
 public enum ReflowExtractor {
-    /// Líneas de texto de la página (capa de texto de PDFKit), de arriba abajo.
+    /// Text lines of the page (PDFKit text layer), top to bottom.
     public static func lines(of page: PDFPage) -> [ReflowLine] {
         guard let sel = page.selection(for: page.bounds(for: .cropBox)) else { return [] }
         var out: [ReflowLine] = []
@@ -23,11 +23,11 @@ public enum ReflowExtractor {
         }
     }
 
-    /// Bloques de la página en orden de lectura. Vacío si la página no tiene capa de texto.
+    /// Blocks of the page in reading order. Empty if the page has no text layer.
     public static func blocks(of page: PDFPage) -> [ReflowBlock] {
         guard RegionRenderer.hasTextLayer(page) else { return [] }
-        // Números de página sueltos (1 a 4 dígitos) fuera del flujo
-        // Fuera números de página y cabeceras/pies: líneas cortas en el 7 % superior o el 5 % inferior de la página.
+        // Loose page numbers (1 to 4 digits) outside the flow
+        // Drop page numbers and headers/footers: short lines in the top 7 % or bottom 5 % of the page.
         let cb = page.bounds(for: .cropBox)
         let all = lines(of: page).filter { l in
             if isPageNumber(l.text) { return false }
@@ -36,7 +36,7 @@ public enum ReflowExtractor {
             return !(inMargin && l.text.count < 100)
         }
         let cols = ColumnScan.columns(of: page)
-        // Caja de contenido: unión de las columnas; sin columnas detectadas, la caja de recorte
+        // Content box: union of the columns; with no columns detected, the crop box
         let content = cols.isEmpty ? cb : cols.dropFirst().reduce(cols[0]) { $0.union($1) }
         let cMin = Double(content.minX), cMax = Double(content.maxX)
 
@@ -45,7 +45,7 @@ public enum ReflowExtractor {
             out = ReflowBuilder.blocks(lines: all, columnMinX: cMin, columnMaxX: cMax)
         } else {
             out = []
-            // Bandas: tramos consecutivos de líneas a todo el ancho y tramos de columnas entre ellos
+            // Bands: consecutive runs of full-width lines and runs of columns between them
             var band: [ReflowLine] = []
             var bandIsFull = false
             func flush() {
@@ -66,7 +66,7 @@ public enum ReflowExtractor {
             flush()
         }
 
-        // Recortes: sin tinta (márgenes en blanco) o demasiado finos, fuera
+        // Crops: without ink (blank margins) or too thin, dropped
         return out.filter { block in
             guard case let .crop(x, y, w, h) = block else { return true }
             guard h >= 6 else { return false }
@@ -74,12 +74,12 @@ public enum ReflowExtractor {
         }
     }
 
-    /// ¿Hay tinta en esa región? (para descartar recortes en blanco)
+    /// Is there ink in that region? (to discard blank crops)
     public static func hasInk(page: PDFPage, rect: CGRect) -> Bool {
         guard let img = RegionRenderer.image(page: page, rect: rect, maxPixelWidth: 160, maxScale: 1) else { return false }
         let w = img.width, h = img.height
         guard w > 0, h > 0 else { return false }
-        // Redibujar en gris de 8 bits para leer los bytes de forma segura, sea cual sea el formato de origen
+        // Redraw in 8-bit grey to read the bytes safely, whatever the source format
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
               let data = ctx.data else { return false }
@@ -92,14 +92,14 @@ public enum ReflowExtractor {
 
     // MARK: - Auxiliares
 
-    /// Solo dígitos (1 a 4)
+    /// Digits only (1 to 4)
     private static func isPageNumber(_ text: String) -> Bool {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return (1...4).contains(t.count) && t.allSatisfy { $0.isASCII && $0.isNumber }
     }
 
-    /// Línea a todo el ancho: más del 60 % del contenido, o solapa de forma apreciable dos columnas
-    /// (más del 20 % de su anchura en cada una).
+    /// Full-width line: over 60 % of the content, or noticeably overlapping two columns
+    /// (over 20 % of its width in each).
     private static func isFullWidth(_ line: ReflowLine, columns: [CGRect], contentWidth: Double) -> Bool {
         if line.width > 0.6 * contentWidth { return true }
         let overlapping = columns.filter { c in
@@ -109,14 +109,14 @@ public enum ReflowExtractor {
         return overlapping.count >= 2
     }
 
-    /// Reparte las líneas de una banda de columnas entre las columnas (por el centro horizontal de cada línea) y
-    /// emite los bloques de cada columna de izquierda a derecha.
+    /// Distributes the lines of a column band among the columns (by each line's horizontal centre) and
+    /// emits each column's blocks from left to right.
     private static func columnBlocks(_ band: [ReflowLine], columns: [CGRect]) -> [ReflowBlock] {
         let sorted = columns.sorted { $0.minX < $1.minX }
         var perColumn = [[ReflowLine]](repeating: [], count: sorted.count)
         for line in band {
             let mx = line.x + line.width / 2
-            // Columna que contiene el centro; si ninguna, la más cercana
+            // Column containing the centre; if none, the nearest
             let idx = sorted.indices.min { a, b in
                 distance(mx, sorted[a]) < distance(mx, sorted[b])
             } ?? 0
@@ -129,7 +129,7 @@ public enum ReflowExtractor {
         return out
     }
 
-    /// Distancia horizontal de un punto a un rectángulo (0 si está dentro)
+    /// Horizontal distance from a point to a rectangle (0 if inside)
     private static func distance(_ x: Double, _ r: CGRect) -> Double {
         if x < Double(r.minX) { return Double(r.minX) - x }
         if x > Double(r.maxX) { return x - Double(r.maxX) }

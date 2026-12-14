@@ -5,23 +5,23 @@
 <h1 align="center">Stringed Hands</h1>
 
 <p align="center">
-  Tu práctica de guitarra en una sola ventana de macOS.<br>
-  Gratis, sin cuenta y sin suscripción. Tus datos son tuyos.
+  Your guitar practice in one macOS window.<br>
+  Free, no account, no subscription. Your data stays yours.
 </p>
 
 ![Home](docs/screenshots/home.png)
 
-## Qué hace
-- **Tablaturas Guitar Pro** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) con multipista, mezclador, partitura y velocidad sin cambiar el tono. Puedes tocar sobre la grabación original o un video de YouTube y sincronizar la tab marcando los compases.
-- **Rutinas y diario:** arma tu programa por bloques, practica con el reloj de sesión y lleva un diario en Markdown. Las estadísticas muestran rachas y minutos.
-- **Entrenador de diapasón** que se juega con la guitarra conectada: encontrar y nombrar notas, todas las posiciones, intervalos, leer tab y leer partitura. Un camino gradual empieza con dos notas en la sexta cuerda y termina con las doce notas contra reloj.
-- **Acordes, escalas y modos** con digitaciones para tu afinación, y un piano de referencia.
-- **Afinador** y **metrónomo polirrítmico** (Polymeter).
-- **Biblioteca** de métodos en PDF y EPUB, audio (los tracks de tus libros) y videos, con carpetas y etiquetas. Se puede conectar a una biblioteca de Calibre, solo para leerla.
-- **Paquetes de práctica:** importa el programa que te comparta un profesor sin perder nada de lo tuyo.
-- **Asistente (MCP):** Claude u otro asistente compatible puede leer tus rutinas y estadísticas y proponerte rutinas nuevas. Nunca borra ni reemplaza tus archivos.
+## What it does
+- **Guitar Pro tabs** (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) with multitrack, a mixer, standard notation and speed control without changing pitch. Play along with the original recording or a YouTube video, and sync the tab by tapping the bars.
+- **Routines and a practice journal:** build your own programme in blocks, practise with the session clock and keep a journal in Markdown. Statistics show your streaks and minutes.
+- **Fretboard trainer** played with your guitar plugged in: find and name notes, every position, intervals, reading tab and reading notation. A learning path starts with two notes on the low E string and ends with all twelve notes against the clock.
+- **Chords, scales and modes** with fingerings for your tuning, plus a reference piano.
+- **Tuner** and a **polyrhythmic metronome** (Polymeter).
+- **Library** for method books in PDF and EPUB, audio (the tracks from your books) and videos, with folders and tags. It can link a Calibre library, read-only.
+- **Practice packs:** import a programme a teacher shares with you without losing anything of yours.
+- **Assistant (MCP):** Claude or another compatible assistant can read your routines and statistics and suggest new routines. It never deletes or replaces your files.
 
-## Capturas
+## Screenshots
 | | |
 |---|---|
 | ![Tab](docs/screenshots/tab-player.png) | ![Fretboard trainer](docs/screenshots/fretboard.png) |
@@ -30,46 +30,46 @@
 | ![Tuner](docs/screenshots/tuner-dark.png) | ![Polymeter](docs/screenshots/polymeter-dark.png) |
 | ![Statistics](docs/screenshots/statistics.png) | |
 
-## Instalar
-Necesitas macOS 26 o posterior en una Mac con Apple Silicon.
+## Install
+You need macOS 26 or later on a Mac with Apple Silicon.
 
-La app no está notarizada por Apple. La primera vez que la abras, macOS dirá que no puede verificarla: ve a **Configuración del Sistema › Privacidad y seguridad** y pulsa **Abrir de todos modos**. Solo hace falta una vez.
+The app is not notarized by Apple. The first time you open it, macOS says it can't verify it: go to **System Settings › Privacy & Security** and click **Open Anyway**. You only do this once.
 
-Los sonidos de guitarra (38 MB) se descargan solos la primera vez que abres la app. Mientras tanto suena un sonido sintético.
+The guitar sounds (38 MB) download by themselves the first time you open the app. Until then a synthesized sound plays.
 
-## Primeros pasos
-La app no trae música ni libros: usas los tuyos.
+## Getting started
+The app comes without music or books: you bring your own.
 
-![Bienvenida](docs/screenshots/welcome.png)
+![Welcome](docs/screenshots/welcome.png)
 
-- **Add files** o arrastra archivos y carpetas a la ventana. La app los **copia** a tu carpeta de datos y no toca los originales.
-- Las tabs y los ejercicios LilyPond van a `Tabs/`, los PDF y EPUB a `Methods/` y el audio (`.mp3`, `.m4a`, `.wav`, `.aiff`, `.flac`) a `Audio/`.
-- Los videos son enlaces de YouTube y se añaden desde la sección Videos.
-- Para conectar el entrenador y el afinador a tu guitarra, elige la interfaz de audio en **Settings › Audio**.
+- Click **Add files**, or drag files and folders onto the window. The app **copies** them into your data folder and leaves the originals alone.
+- Tabs and LilyPond exercises go to `Tabs/`, PDF and EPUB books to `Methods/`, and audio (`.mp3`, `.m4a`, `.wav`, `.aiff`, `.flac`) to `Audio/`.
+- Videos are YouTube links; add them from the Videos section.
+- To connect the trainer and the tuner to your guitar, pick your audio interface in **Settings › Audio**.
 
-## Tus datos
-Todo se guarda en archivos normales dentro de una carpeta que eliges (por defecto `~/Guitar/`): tabs, métodos, rutinas, diario y notas. Puedes abrirlos, moverlos o respaldarlos como cualquier archivo. Sin cuenta, sin nube y sin telemetría.
+## Your data
+Everything is saved as plain files in a folder you choose (`~/Guitar/` by default): tabs, method books, routines, journal and notes. You can open, move or back them up like any other file. No account, no cloud, no telemetry.
 
-## Compilar desde el código
-Requisitos: Xcode 27 (o las Command Line Tools con Swift 6) y Rust estable con [rustup](https://rustup.rs).
+## Build from source
+You need Xcode 27 (or the Command Line Tools with Swift 6) and stable Rust from [rustup](https://rustup.rs).
 ```bash
-./scripts/fetch-assets.sh   # fuentes y sonidos para desarrollo
-./scripts/build-ffi.sh      # núcleo en Rust y bindings de Swift
-./scripts/install.sh        # construye e instala «Stringed Hands.app» en /Applications
+./scripts/fetch-assets.sh   # fonts and sounds for development
+./scripts/build-ffi.sh      # Rust core and Swift bindings
+./scripts/install.sh        # builds and installs "Stringed Hands.app" in /Applications
 ```
-`./scripts/test.sh` corre todas las pruebas y `./scripts/make-dmg.sh` arma el DMG. Más detalle en [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
+`./scripts/test.sh` runs every test and `./scripts/make-dmg.sh` builds the DMG. More in [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md).
 
-## Apoya el proyecto
-Si Stringed Hands te resulta útil, puedes apoyar su desarrollo en [GitHub Sponsors](https://github.com/sponsors/amusingfran). ¡Gracias!
+## Support
+If Stringed Hands is useful to you, you can support its development on [GitHub Sponsors](https://github.com/sponsors/amusingfran). Thank you!
 
-## Licencia
-Stringed Hands se publica con licencia [MIT](LICENSE). Los recursos de terceros conservan las suyas:
+## License
+Stringed Hands is released under the [MIT](LICENSE) license. Third-party resources keep their own:
 
-| Recurso | Licencia |
+| Resource | License |
 |---|---|
-| Iconos [Phosphor](https://github.com/phosphor-icons/core) | MIT |
-| Space Grotesk, Geist y Bravura (SMuFL) | SIL OFL 1.1 |
-| GeneralUser GS 2.0.3 | licencia libre del autor |
-| TimGM6mb | GPL-2 (se descarga aparte, no va dentro de la app) |
+| [Phosphor](https://github.com/phosphor-icons/core) icons | MIT |
+| Space Grotesk, Geist and Bravura (SMuFL) | SIL OFL 1.1 |
+| GeneralUser GS 2.0.3 | free license from its author |
+| TimGM6mb | GPL-2 (downloaded separately, not bundled in the app) |
 
-Las capturas usan datos de demostración y un estudio original.
+Screenshots use demo data and an original étude.

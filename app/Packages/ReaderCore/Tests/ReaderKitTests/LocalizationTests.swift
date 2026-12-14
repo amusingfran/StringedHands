@@ -2,12 +2,12 @@ import Testing
 import Foundation
 import ReaderKit
 
-/// El catálogo `Localizable.xcstrings` es la fuente: cada clave debe tener inglés y español, con los mismos
-/// especificadores de formato, y cada `L("clave")` del código debe existir.
+/// The `Localizable.xcstrings` catalogue is the source: every key must have English and Spanish, with the same
+/// format specifiers, and every `L("key")` in the code must exist.
 @Suite struct LocalizationTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// clave → idioma → textos (una sola cadena, o las variantes de plural).
+    /// key → language → texts (a single string, or the plural variants).
     static func catalog() throws -> [String: [String: [String]]] {
         let data = try Data(contentsOf: root.appendingPathComponent("Sources/ReaderKit/Resources/Localizable.xcstrings"))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -25,7 +25,7 @@ import ReaderKit
         return out
     }
 
-    /// Especificadores de formato de una cadena, ordenados (%@, %lld, %1$@ → "@", "lld"…).
+    /// Format specifiers of a string, sorted (%@, %lld, %1$@ → "@", "lld"…).
     static func specs(_ s: String) -> [String] {
         let re = try! NSRegularExpression(pattern: "%(?:\\d+\\$)?(?:ll|l)?[@dDsfu]")
         let ns = s as NSString
@@ -65,7 +65,7 @@ import ReaderKit
             }
         }
         #expect(used.count >= 15)
-        // Claves construidas en tiempo de ejecución ("sort.\(raw)", "color.x"): se comprueban por prefijo.
+        // Keys built at run time ("sort.\(raw)", "color.x"): checked by prefix.
         let missing = used.filter { u in cat[u] == nil && !cat.keys.contains(where: { $0.hasPrefix(u) }) }
         #expect(missing.isEmpty, "claves sin catálogo: \(missing.sorted())")
     }
@@ -77,6 +77,6 @@ import ReaderKit
         #expect(L("lib.docCount", 1, bundle: es) == "1 documento" && L("lib.docCount", 3, bundle: es) == "3 documentos")
         #expect(L("search.position", 3, 27, bundle: es) == "3 de 27" && L("search.position", 3, 27, bundle: en) == "3 of 27")
         #expect(L("menu.quit", Loc.appName, bundle: es) == "Salir de \(Loc.appName)")
-        #expect(L("no.such.key", bundle: en) == "no.such.key")        // una clave ausente se ve (no se oculta)
+        #expect(L("no.such.key", bundle: en) == "no.such.key")        // a missing key is visible (not hidden)
     }
 }

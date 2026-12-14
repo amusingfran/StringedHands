@@ -14,7 +14,7 @@ import ReaderPDF
         #expect(doc.pageCount >= TutorialContent.sections.count + 1)
         let outline = try #require(doc.outlineRoot)
         #expect(outline.numberOfChildren == TutorialContent.sections.count)
-        // Cada entrada del índice apunta a una página que de verdad contiene ese título.
+        // Every outline entry points to a page that really contains that title.
         for i in 0..<outline.numberOfChildren {
             let item = try #require(outline.child(at: i))
             let page = try #require(item.destination?.page)
@@ -27,7 +27,7 @@ import ReaderPDF
     }
 
     @Test func everyBlockFitsAPage() throws {
-        // Ningún tema queda vacío ni se corta: el número de páginas coincide con lo que cabe y nada desborda.
+        // No topic is empty or cut off: the page count matches what fits and nothing overflows.
         let url = tmp().appendingPathExtension("pdf")
         try TutorialBuilder.write(to: url)
         let doc = try #require(PDFDocument(url: url))

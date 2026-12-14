@@ -7,7 +7,7 @@ import ReaderPDF
 @Suite struct IndexTests {
     func tmp() -> URL { URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("idx-\(UUID().uuidString)") }
 
-    // MARK: PDFs sintéticos
+    // MARK: Synthetic PDFs
     func writePDF(_ url: URL, pages: Int, draw: (CGContext, Int) -> Void) {
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
         let ctx = CGContext(url as CFURL, mediaBox: &box, nil)!
@@ -30,7 +30,7 @@ import ReaderPDF
         }
         return url
     }
-    /// Página-imagen sin capa de texto: el texto se dibuja a un bitmap y el bitmap se pega al PDF.
+    /// Image page without a text layer: the text is drawn to a bitmap and the bitmap is pasted into the PDF.
     func scannedPDF() -> URL {
         let url = tmp().appendingPathExtension("pdf")
         let s: CGFloat = 3, W = Int(612 * s), H = Int(792 * s)
@@ -50,7 +50,7 @@ import ReaderPDF
         return url
     }
 
-    // MARK: destinos por capa de texto (sin OCR ni índice en disco)
+    // MARK: destinations from the text layer (no OCR or disk index)
     func ref(_ k: RefKind, _ n: String) -> Reference { Reference(kind: k, number: n, range: NSRange(location: 0, length: 0)) }
 
     @Test func resolvesFromTextLayer() throws {
@@ -60,7 +60,7 @@ import ReaderPDF
         #expect(r.resolve(ref(.figure, "2"))?.page == 14)
         #expect(r.resolve(ref(.section, "2.1"))?.page == 14)
         #expect(r.resolve(ref(.equation, "9.99")) == nil)
-        #expect(r.resolve(ref(.equation, "9.99")) == nil)          // el nil también sale de la caché
+        #expect(r.resolve(ref(.equation, "9.99")) == nil)          // nil also comes from the cache
         let d = try #require(r.resolve(ref(.equation, "3.14")))
         #expect(d.rect.height > 0 && d.rect.width > 0)
     }

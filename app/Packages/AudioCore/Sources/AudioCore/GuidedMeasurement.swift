@@ -53,7 +53,7 @@ public enum Harmonics {
 
     public static func fretText(harmonic n: Int) -> String {
         let f = frets(harmonic: n)
-        return f.count == 1 ? "traste \(f[0])" : "traste \(f.map(String.init).joined(separator: " o "))"
+        return f.count == 1 ? "fret \(f[0])" : "fret \(f.map(String.init).joined(separator: " or "))"
     }
 
     public static func cents(_ a: Double, over b: Double) -> Double { 1200 * log2(a / b) }

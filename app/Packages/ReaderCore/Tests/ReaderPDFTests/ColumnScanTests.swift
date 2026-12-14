@@ -6,7 +6,7 @@ import CoreText
 import ReaderPDF
 
 @Suite struct ColumnScanTests {
-    /// Página 600×800 con bloques de texto (CoreText) en las columnas dadas (x, ancho) y un título a todo el ancho.
+    /// 600×800 page with text blocks (CoreText) in the given columns (x, width) and a full-width title.
     func makeDoc(columns: [(CGFloat, CGFloat)]) throws -> PDFDocument {
         let data = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 600, height: 800)

@@ -22,7 +22,7 @@ struct PaneLayoutTests {
         let single = l.close(0)                    // un solo panel: no se cierra
         #expect(!single)
         l.split()
-        let hi = l.close(2), lo = l.close(-1)      // índice inválido
+        let hi = l.close(2), lo = l.close(-1)      // invalid index
         #expect(!hi && !lo && l.count == 2)
         let ok = l.close(0)
         #expect(ok)

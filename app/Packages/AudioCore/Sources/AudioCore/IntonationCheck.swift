@@ -15,9 +15,9 @@ public enum IntonationVerdict: Equatable, Sendable {
 
     public var advice: String {
         switch self {
-        case .good: "Bien"
-        case .sharp: "Mueve la silleta hacia el puente (alarga la cuerda)"
-        case .flat: "Mueve la silleta hacia el mástil (acorta la cuerda)"
+        case .good: "Good"
+        case .sharp: "Move the saddle toward the bridge (lengthen the string)"
+        case .flat: "Move the saddle toward the neck (shorten the string)"
         }
     }
 }
@@ -64,10 +64,10 @@ public struct IntonationCheck: Sendable {
 
     public var instruction: String {
         switch step {
-        case .harmonic: "Toca el armónico del traste 12"
-        case .fretted: "Pisa el traste 12"
+        case .harmonic: "Play the 12th-fret harmonic"
+        case .fretted: "Fret the 12th fret"
         case .result(let r): r.verdict.advice
-        case .finished: "Chequeo completo"
+        case .finished: "Check complete"
         }
     }
 

@@ -20,7 +20,7 @@ import ReaderKit
 
     @Test func ignoresNonReferences() {
         #expect(parse("(a) primer caso (iii)").isEmpty)
-        #expect(parse("publicado en (2019) por").isEmpty)   // 4 dígitos: no es etiqueta
+        #expect(parse("publicado en (2019) por").isEmpty)   // 4 digits: not a label
         #expect(parse("Phys. Rev. (638) y (0)").isEmpty)
     }
 
@@ -57,7 +57,7 @@ import ReaderKit
         #expect(keys("f[2] + g[3, 4] y a[x]").isEmpty)
         #expect(keys("x_1[2]").isEmpty)
         #expect(keys("[a, b] ∈ [1.5, 2]").isEmpty)
-        #expect(keys("texto\n[12] Smith, J. 2019").isEmpty)        // entrada de bibliografía, no cita
+        #expect(keys("texto\n[12] Smith, J. 2019").isEmpty)        // bibliography entry, not a citation
     }
 
     @Test func authorYear() {

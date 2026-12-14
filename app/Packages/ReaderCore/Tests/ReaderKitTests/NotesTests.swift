@@ -39,7 +39,7 @@ import CoreGraphics
         s.setComment(id: "A", text: "uno"); s.setComment(id: "B", text: "dos")
         var t = NotesStore(directory: dir, documentID: "d")
         #expect(t.notes.summary == "Hola" && t.notes.comments == ["A": "uno", "B": "dos"])
-        t.setComment(id: "A", text: "  \n")                          // vacío borra
+        t.setComment(id: "A", text: "  \n")                          // empty deletes
         s.setSummary("Otro")                                         // relee: conserva el comentario B
         #expect(NotesStore(directory: dir, documentID: "d").notes == DocumentNotes(summary: "Otro", comments: ["B": "dos"]))
         s.appendToSummary("> cita")

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pasos de zoom discretos con límites. Lógica pura para poder probarla.
+/// Discrete zoom steps with limits. Pure logic so it can be tested.
 public struct ZoomModel: Equatable {
     public static let steps: [Double] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 6.0]
     public private(set) var scale: Double

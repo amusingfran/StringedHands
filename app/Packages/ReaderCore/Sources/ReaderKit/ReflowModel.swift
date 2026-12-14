@@ -1,6 +1,6 @@
 import Foundation
 
-/// Una línea de texto de la página, en coordenadas de página (puntos, origen abajo-izquierda; `y` es el borde inferior).
+/// A text line of the page, in page coordinates (points, origin bottom-left; `y` is the bottom edge).
 public struct ReflowLine: Equatable, Sendable {
     public var text: String
     public var x: Double, y: Double, width: Double, height: Double
@@ -18,20 +18,20 @@ public struct ReflowLine: Equatable, Sendable {
 public enum ReflowBlock: Equatable, Sendable {
     case heading(String)
     case paragraph(String)
-    /// Región de la página que se muestra como recorte (ecuación o figura), en coordenadas de página.
+    /// Region of the page shown as a crop (equation or figure), in page coordinates.
     case crop(x: Double, y: Double, width: Double, height: Double)
 }
 
 public enum ReflowBuilder {
-    /// Regex compilados una vez: etiqueta de ecuación al final de la línea, y encabezado numerado.
+    /// Regexes compiled once: equation label at the end of the line, and numbered heading.
     private static let equationTag = try! Regex(#"\(\d+(?:\.\d+)*[a-z]?\)$"#)
     private static let numberedHeading = try! Regex(#"^\d+(?:\.\d+)*\.?\s+\p{Lu}"#)
 
-    /// Guiones suaves según la fuente: U+00AD, y U+0002 / U+FFFE (marcadores que algunas fuentes dejan en la capa de texto).
+    /// Soft hyphens depending on the font: U+00AD, and U+0002 / U+FFFE (markers some fonts leave in the text layer).
     public static let softHyphens: Set<Character> = ["\u{00AD}", "\u{0002}", "\u{FFFE}"]
 
-    /// Guiones suaves que quedan dentro de una cadena (no a final de línea): entre dos letras no se ven (se quitan);
-    /// en cualquier otro sitio se muestran como "-".
+    /// Soft hyphens left inside a string (not at line end): between two letters they're invisible (removed);
+    /// anywhere else they show as "-".
     public static func cleanSoftHyphens(_ s: String) -> String {
         guard s.contains(where: softHyphens.contains) else { return s }
         let chars = Array(s)
@@ -45,12 +45,12 @@ public enum ReflowBuilder {
         return out
     }
 
-    /// Une líneas de un párrafo: si una línea acaba en un guion suave (U+00AD, U+0002, U+FFFE) se quita y la palabra
-    /// continúa en la siguiente sin espacio; si acaba en "-" y la siguiente empieza en minúscula, igual; si no, une
+    /// Joins the lines of a paragraph: if a line ends in a soft hyphen (U+00AD, U+0002, U+FFFE) it is removed and the word
+    /// continues on the next line without a space; if it ends in "-" and the next starts lowercase, the same; otherwise, join
     /// con un espacio. Colapsa espacios repetidos y recorta extremos.
     public static func joinLines(_ texts: [String]) -> String {
         var result = ""
-        var glue = false                       // la línea anterior acabó en guion suave: la siguiente se pega
+        var glue = false                       // the previous line ended in a soft hyphen: the next one is attached
         for raw in texts {
             var piece = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if piece.isEmpty { continue }
@@ -62,7 +62,7 @@ public enum ReflowBuilder {
             } else if glue {
                 result += piece
             } else if result.hasSuffix("-"), let first = piece.first, first.isLowercase {
-                // Guion de fin de línea: se quita y la palabra continúa sin espacio
+                // End-of-line hyphen: removed, and the word continues without a space
                 result.removeLast()
                 result += piece
             } else {
@@ -73,7 +73,7 @@ public enum ReflowBuilder {
         return result.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
-    /// Mediana de las alturas de línea (0 si no hay líneas).
+    /// Median line height (0 if there are no lines).
     public static func bodyHeight(_ lines: [ReflowLine]) -> Double {
         let heights = lines.map(\.height).sorted()
         guard !heights.isEmpty else { return 0 }
@@ -82,16 +82,16 @@ public enum ReflowBuilder {
         return (heights[mid - 1] + heights[mid]) / 2
     }
 
-    /// ¿La línea es matemática en display (ecuación suelta) y no prosa?
+    /// Is the line display math (a standalone equation) rather than prose?
     public static func isDisplayMath(_ line: ReflowLine, columnMinX: Double, columnMaxX: Double) -> Bool {
         let t = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = t.split(whereSeparator: { $0.isWhitespace })
         let alphabetic = words.filter(isAlphabeticWord).count
-        // (a) Etiqueta de ecuación al final, con casi nada de prosa
+        // (a) Equation label at the end, with almost no prose
         if t.contains(equationTag), alphabetic <= 3 { return true }
-        // (b) Sangrada a ambos lados y sin ser claramente prosa. No se exige ver símbolos como "=": muchas fuentes
-        // matemáticas los codifican como otras letras en la capa de texto. Ante la duda se prefiere recorte: un
-        // recorte de más se ve igual que en la página; una ecuación tratada como texto sale ilegible.
+        // (b) Indented on both sides and not clearly prose. Symbols like "=" aren't required: many math fonts
+        // encode them as other letters in the text layer. When in doubt, prefer a crop: an extra
+        // crop looks the same as the page; an equation treated as text comes out unreadable.
         let w = columnMaxX - columnMinX
         let indentedLeft = line.x >= columnMinX + 0.08 * w
         let indentedRight = line.x + line.width <= columnMaxX - 0.08 * w
@@ -99,31 +99,31 @@ public enum ReflowBuilder {
         return indentedLeft && indentedRight && !clearlyProse
     }
 
-    /// ¿La línea es un encabezado?
+    /// Is the line a heading?
     public static func isHeading(_ line: ReflowLine, bodyHeight: Double) -> Bool {
         let t = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, t.count < 90, !t.hasSuffix("."), !t.hasSuffix(",") else { return false }
-        // Un encabezado tiene palabras: restos de símbolos ("ˇˇˇˇ") no lo son
+        // A heading has words: leftover symbols ("ˇˇˇˇ") aren't
         guard t.split(whereSeparator: { $0.isWhitespace }).contains(where: isAlphabeticWord) else { return false }
-        // Con altura de cuerpo 0 (sin datos fiables) la comparación de altura no dice nada
+        // With a body height of 0 (no reliable data) the height comparison says nothing
         if bodyHeight > 0, line.height >= 1.15 * bodyHeight { return true }
         return t.count < 70 && t.contains(numberedHeading)
     }
 
-    /// Convierte las líneas de UNA columna (ordenadas de arriba abajo, es decir `y` decreciente) en bloques.
+    /// Turns the lines of ONE column (sorted top to bottom, i.e. decreasing `y`) into blocks.
     public static func blocks(lines: [ReflowLine], columnMinX: Double, columnMaxX: Double) -> [ReflowBlock] {
-        // Líneas vacías: se ignoran por completo (también para la altura de cuerpo)
+        // Empty lines: ignored completely (also for the body height)
         let content = lines.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let h = bodyHeight(content)
         let w = columnMaxX - columnMinX
 
         var out: [ReflowBlock] = []
-        var para: [String] = []          // textos del párrafo abierto
+        var para: [String] = []          // texts of the open paragraph
         var math: [ReflowLine] = []      // grupo de ecuaciones abierto
-        var mathAbove: Double?           // borde inferior de la línea que precede al grupo
-        var current: ReflowLine?         // línea que se está procesando (la que sigue al grupo cuando se cierra)
-        var prose: ReflowLine?           // última línea de prosa
-        var prev: ReflowLine?            // última línea (de cualquier tipo)
+        var mathAbove: Double?           // bottom edge of the line before the group
+        var current: ReflowLine?         // line being processed (the one after the group when it closes)
+        var prose: ReflowLine?           // last prose line
+        var prev: ReflowLine?            // last line (of any kind)
 
         func closePara() {
             guard !para.isEmpty else { return }
@@ -135,22 +135,22 @@ public enum ReflowBuilder {
             guard !math.isEmpty else { return }
             let top = math.map(\.y).min() ?? 0
             let bottom = math.map { $0.y + $0.height }.max() ?? 0
-            // Los signos altos (integrales, barras, fracciones) sobresalen de la caja de la línea: margen de 0,6 líneas,
-            // pero sin invadir el renglón de texto de arriba ni el de abajo.
+            // Tall signs (integrals, bars, fractions) stick out of the line box: a margin of 0.6 lines,
+            // but without spilling into the text line above or below.
             var lo = top - 0.6 * h, hi = bottom + 0.6 * h
             if let a = mathAbove { hi = min(hi, max(a, bottom)) }
             if let c = current { lo = max(lo, min(c.y + c.height, top)) }
             out.append(.crop(x: columnMinX, y: lo, width: w, height: hi - lo))
             math = []
         }
-        /// Hueco vertical entre la línea anterior y esta (negativo si se solapan)
+        /// Vertical gap between the previous line and this one (negative if they overlap)
         func gap(before line: ReflowLine) -> Double? {
             guard let p = prev else { return nil }
             return p.y - (line.y + line.height)
         }
 
-        // Fragmentos pegados a una ecuación (exponentes, índices, trozos de fórmula en su propia "línea"): pasan a
-        // formar parte de ella. Fragmento = como mucho una palabra alfabética y menos del 60 % del ancho.
+        // Fragments attached to an equation (exponents, indices, pieces of a formula on their own "line") become
+        // part of it. Fragment = at most one alphabetic word and under 60 % of the width.
         var isMath = content.map { isDisplayMath($0, columnMinX: columnMinX, columnMaxX: columnMaxX) }
         func fragment(_ l: ReflowLine) -> Bool {
             l.width < 0.6 * w && l.text.split(whereSeparator: { $0.isWhitespace }).filter(isAlphabeticWord).count <= 1
@@ -178,7 +178,7 @@ public enum ReflowBuilder {
             }
 
             if isMath[i] {
-                // 2. Ecuación suelta: se acumula en el grupo de ecuaciones
+                // 2. Standalone equation: added to the equation group
                 closePara()
                 if math.isEmpty { mathAbove = prev?.y }
                 math.append(line)
@@ -189,7 +189,7 @@ public enum ReflowBuilder {
                 out.append(.heading(cleanSoftHyphens(line.text.trimmingCharacters(in: .whitespacesAndNewlines))))
                 prose = nil
             } else {
-                // 4. Prosa: nuevo párrafo si hay hueco grande o sangría respecto a la línea de prosa anterior
+                // 4. Prose: new paragraph if there is a big gap or an indent relative to the previous prose line
                 closeMath()
                 let g = gap(before: line) ?? 0
                 let indented = prose.map { line.x - $0.x > 0.8 * h } ?? false
@@ -202,14 +202,14 @@ public enum ReflowBuilder {
             prev = line
         }
 
-        // 5. Al final se cierra lo que quede abierto
+        // 5. At the end, close whatever is still open
         current = nil
         closeMath()
         closePara()
         return out
     }
 
-    /// Palabra alfabética: al menos 3 letras, sin contar la puntuación `.,;:()`.
+    /// Alphabetic word: at least 3 letters, not counting the punctuation `.,;:()`.
     private static func isAlphabeticWord(_ token: Substring) -> Bool {
         let stripped = token.filter { !".,;:()".contains($0) }
         return stripped.count >= 3 && stripped.allSatisfy { $0.isLetter }

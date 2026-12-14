@@ -30,7 +30,7 @@ import ReaderPDF
         }
         let r = try #require(ThumbnailRenderer.render(page: d.page(at: 0)!, pixelWidth: 128))
         let data = try #require(r.dataProvider?.data as Data?)
-        #expect(data.contains { $0 < 40 } && data.contains { $0 > 215 })       // dibuja el rectángulo negro sobre blanco
+        #expect(data.contains { $0 < 40 } && data.contains { $0 > 215 })       // draws the black rectangle on white
     }
 
     @Test func cacheNeverExceedsByteLimitAndEvictsLeastRecentlyUsed() throws {
@@ -39,7 +39,7 @@ import ReaderPDF
         let each = img.bytesPerRow * img.height
         let cache = ThumbnailCache(byteLimit: each * 3 + 10)
         for p in 0..<3 { cache.set(img, bucket: 224, for: p) }
-        _ = cache.entry(for: 0)                                               // 0 pasa a ser el más reciente
+        _ = cache.entry(for: 0)                                               // 0 becomes the most recent
         cache.set(img, bucket: 224, for: 3)                                   // expulsa a 1 (el menos reciente)
         #expect(cache.entry(for: 1) == nil && cache.entry(for: 0) != nil && cache.entry(for: 3) != nil)
         for p in 10..<500 { cache.set(img, bucket: 224, for: p) }

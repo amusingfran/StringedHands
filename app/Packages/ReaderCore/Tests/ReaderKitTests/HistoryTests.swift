@@ -38,7 +38,7 @@ import ReaderKit
         var d = ScrollJumpDetector(threshold: 3)
         #expect(d.settled(at: Location(page: 0)) == nil)      // primer ancla
         #expect(d.settled(at: Location(page: 3)) == nil)      // distancia 3: no
-        #expect(d.settled(at: Location(page: 7)) == Location(page: 3)) // distancia 4: sí
+        #expect(d.settled(at: Location(page: 7)) == Location(page: 3)) // distance 4: yes
         d.reset(to: Location(page: 50))
         #expect(d.settled(at: Location(page: 51)) == nil)
     }

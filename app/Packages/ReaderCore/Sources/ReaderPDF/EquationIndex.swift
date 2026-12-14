@@ -2,10 +2,10 @@ import Foundation
 import PDFKit
 import ReaderKit
 
-/// Índice perezoso de etiquetas de ecuación "(1.10)" de un documento: etiqueta -> (página, rect).
-/// Se construye una sola vez, en segundo plano y con un PDFDocument PROPIO (PDFKit no es seguro entre hilos),
-/// la primera vez que se resuelve una ecuación. Se guarda en ~/Library/Caches/Reader/eqindex/<id>.json y en
-/// aperturas posteriores se carga de ahí. En memoria solo queda el diccionario.
+/// Lazy index of a document's equation labels "(1.10)": label -> (page, rect).
+/// Built only once, in the background, with its OWN PDFDocument (PDFKit isn't thread-safe),
+/// the first time an equation is resolved. Saved in ~/Library/Caches/Reader/eqindex/<id>.json, and
+/// later openings load it from there. Only the dictionary stays in memory.
 public final class EquationIndex: @unchecked Sendable {
     public struct Hit { public let page: Int; public let rect: CGRect; public let strict: Bool }
 
@@ -14,10 +14,10 @@ public final class EquationIndex: @unchecked Sendable {
     private var file: EquationIndexFile?
     private var started = false, cancelled = false
     private let done = DispatchSemaphore(value: 0)
-    /// Milisegundos de la construcción (0 si se cargó de disco).
+    /// Milliseconds the build took (0 if loaded from disk).
     public private(set) var buildMillis: Int = 0
     public private(set) var loadedFromDisk = false
-    /// Se llama (en el hilo de fondo) cuando el índice queda listo.
+    /// Called (on the background thread) when the index is ready.
     public var onReady: (() -> Void)?
 
     static let queue = DispatchQueue(label: "reader.eqindex", qos: .utility)
@@ -29,7 +29,7 @@ public final class EquationIndex: @unchecked Sendable {
     public func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     private var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
 
-    /// Espera a que esté listo (herramientas de diagnóstico y pruebas; nunca en el hilo principal de la app).
+    /// Waits until ready (diagnostic tools and tests; never on the app's main thread).
     @discardableResult public func waitUntilReady(timeout: TimeInterval = 600) -> Bool {
         if isReady { return true }
         if done.wait(timeout: .now() + timeout) == .success { done.signal() }
@@ -42,7 +42,7 @@ public final class EquationIndex: @unchecked Sendable {
             .appendingPathComponent("Reader/eqindex/\(id).json")
     }
 
-    /// Arranca (una vez). Si hay caché válida en disco queda listo de inmediato; si no, construye en segundo plano.
+    /// Starts (once). With a valid disk cache it is ready immediately; otherwise it builds in the background.
     public func start() {
         lock.lock(); if started { lock.unlock(); return }; started = true; lock.unlock()
         if let id = documentID, let u = Self.cacheURL(id), let data = try? Data(contentsOf: u),
@@ -62,8 +62,8 @@ public final class EquationIndex: @unchecked Sendable {
     private func build() {
         let t0 = Date()
         var tags: [String: [EquationIndexFile.Entry]] = [:], lenient: [String: [EquationIndexFile.Entry]] = [:]
-        // PDFKit retiene el texto y la geometría de cada página que toca: se reabre el documento cada
-        // `chunk` páginas para que la memoria quede acotada aunque el libro tenga mil páginas.
+        // PDFKit keeps the text and geometry of every page it touches: the document is reopened every
+        // `chunk` pages so memory stays bounded even if the book has a thousand pages.
         let chunk = 64
         var opened = false
         var start = 0
@@ -87,7 +87,7 @@ public final class EquationIndex: @unchecked Sendable {
                         let strict = DestinationResolver.isEquationTag(page, b, labelLength: m.range.length)
                         pageHits.append((tag, .init(page: i, x: b.minX, y: b.minY, w: b.width, h: b.height), strict))
                     }
-                    // Orden dentro de la página: de arriba abajo.
+                    // Order within the page: top to bottom.
                     for (tag, e, strict) in pageHits.sorted(by: { $0.1.y > $1.1.y }) {
                         if strict { tags[tag, default: []].append(e) }
                         else if lenient[tag, default: []].count < 60 { lenient[tag, default: []].append(e) }
@@ -98,7 +98,7 @@ public final class EquationIndex: @unchecked Sendable {
           }
         }
         if isCancelled { done.signal(); return }
-        guard opened else { finish(EquationIndexFile(pageCount: pageCount, tags: [:], lenient: [:])); return }   // sin guardar: se reintenta en la próxima apertura
+        guard opened else { finish(EquationIndexFile(pageCount: pageCount, tags: [:], lenient: [:])); return }   // not saved: retried on the next opening
         let f = EquationIndexFile(pageCount: pageCount, tags: tags, lenient: lenient)
         buildMillis = Int(Date().timeIntervalSince(t0) * 1000)
         if let id = documentID, let u = Self.cacheURL(id), let data = try? JSONEncoder().encode(f) {
@@ -109,7 +109,7 @@ public final class EquationIndex: @unchecked Sendable {
         finish(f)
     }
 
-    /// Apariciones de la etiqueta (ya normalizada): primero estrictas, luego el resto, en orden de página.
+    /// Occurrences of the (already normalised) label: strict ones first, then the rest, in page order.
     public func hits(_ tag: String) -> [Hit] {
         lock.lock(); let f = file; lock.unlock()
         guard let f else { return [] }

@@ -11,7 +11,7 @@ import ReaderKit
         #expect(!gate.hasShown)
         #expect(gate.consume() == true)
         #expect(gate.consume() == false)
-        #expect(FirstRunGate(defaults: d).consume() == false)         // también tras "reiniciar"
+        #expect(FirstRunGate(defaults: d).consume() == false)         // also after "restarting"
         #expect(FirstRunGate(key: "otra", defaults: d).consume() == true)
     }
 }

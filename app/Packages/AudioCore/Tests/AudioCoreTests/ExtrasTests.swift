@@ -67,8 +67,8 @@ struct IntonationTests {
         #expect(IntonationVerdict(cents: -3) == .good)
         #expect(IntonationVerdict(cents: 8) == .sharp)
         #expect(IntonationVerdict(cents: -8) == .flat)
-        #expect(IntonationVerdict.sharp.advice.contains("puente"))
-        #expect(IntonationVerdict.flat.advice.contains("mástil"))
+        #expect(IntonationVerdict.sharp.advice.contains("bridge"))
+        #expect(IntonationVerdict.flat.advice.contains("neck"))
     }
 
     @Test func wizardFlowWithFakeStream() {

@@ -45,8 +45,7 @@ extension ItemKind {
 }
 
 /// Left sidebar: built on `List` with `.listStyle(.sidebar)` inside `NavigationSplitView` so macOS 26
-/// renders it as a floating rounded Liquid Glass panel with the window traffic lights inside
-/// (matching `docs/reference/sidebar-example-clips.png`).
+/// renders it as a floating rounded Liquid Glass panel with the window traffic lights inside.
 struct LibraryColumn: View {
     @Environment(LibraryModel.self) private var lib
     @Environment(SessionStore.self) private var s

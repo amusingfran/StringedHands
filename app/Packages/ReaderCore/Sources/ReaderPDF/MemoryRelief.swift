@@ -1,8 +1,8 @@
 import Foundation
 import Darwin
 
-/// Tras una ráfaga de trabajo (miniaturas, recorte de márgenes) el montón se queda con páginas ya liberadas pero
-/// todavía contadas como memoria del proceso. Esto se las devuelve al sistema; cuesta microsegundos.
+/// After a burst of work (thumbnails, margin crop) the heap keeps pages that were freed but
+/// still count as process memory. This returns them to the system; it costs microseconds.
 public enum MemoryRelief {
     public static func trim() { malloc_zone_pressure_relief(nil, 0) }
 }

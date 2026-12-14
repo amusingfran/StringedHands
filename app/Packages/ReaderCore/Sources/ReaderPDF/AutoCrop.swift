@@ -2,7 +2,7 @@ import Foundation
 import PDFKit
 
 extension AutoCrop {
-    /// Rectángulo (coords de página) con "tinta" en la página, o nil si está en blanco.
+    /// Rectangle (page coords) with "ink" on the page, or nil if blank.
     public static func contentRect(of page: PDFPage, sampleWidth: CGFloat = 200) -> CGRect? {
         let cb = page.bounds(for: .cropBox)
         guard cb.width > 1, cb.height > 1 else { return nil }
@@ -25,15 +25,15 @@ extension AutoCrop {
             }
         }
         guard maxX >= minX, maxY >= minY else { return nil }
-        // La fila 0 de la memoria es la superior; la página tiene el origen abajo. draw(with: .cropBox) ya
-        // traslada el origen de la caja a (0,0).
+        // Row 0 in memory is the top one; the page has its origin at the bottom. draw(with: .cropBox) already
+        // moves the box origin to (0,0).
         let bottom = h - 1 - maxY
         let d = CGRect(x: CGFloat(minX) / s, y: CGFloat(bottom) / s,
                        width: CGFloat(maxX - minX + 1) / s, height: CGFloat(maxY - minY + 1) / s)
         return PageGeometry.toPage(d, cb: cb, rotation: rot)
     }
 
-    /// Calcula el recorte del documento muestreando ≤ `samples` páginas. `padding` en puntos.
+    /// Computes the document crop by sampling ≤ `samples` pages. `padding` in points.
     public static func compute(_ doc: PDFDocument, samples: Int = 40, padding: CGFloat = 8,
                                shouldCancel: () -> Bool = { false }) -> Result? {
         let n = doc.pageCount
@@ -46,7 +46,7 @@ extension AutoCrop {
             if let p = doc.page(at: i), let r = contentRect(of: p) { if i % 2 == 0 { even.append(r) } else { odd.append(r) } }
             i += step
         }
-        // Con paso par solo se verían páginas de una paridad: se completa muestreando también la contigua.
+        // With an even step only pages of one parity would be seen: the adjacent page is sampled too.
         if step % 2 == 0 {
             var j = 1
             while j < n {

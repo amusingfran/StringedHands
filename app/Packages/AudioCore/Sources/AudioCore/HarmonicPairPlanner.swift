@@ -51,9 +51,9 @@ public enum PairVerdict: Equatable, Sendable {
 
     public var advice: String {
         switch self {
-        case .good: "Bien"
-        case .highSharp: "La cuerda más aguda está alta: aflójala un poco"
-        case .highFlat: "La cuerda más aguda está baja: tensa un poco"
+        case .good: "Good"
+        case .highSharp: "The higher string is sharp: loosen it a little"
+        case .highFlat: "The higher string is flat: tighten it a little"
         }
     }
 }
@@ -101,12 +101,12 @@ public struct HarmonicPairCheck: Sendable {
     }
 
     public var instruction: String {
-        guard let p = currentPair else { return "Chequeo completo" }
+        guard let p = currentPair else { return "Check complete" }
         switch step {
-        case .lowHarmonic: return "Cuerda \(p.lowIndex + 1): armónico en el \(p.lowFretText)"
-        case .highHarmonic: return "Cuerda \(p.highIndex + 1): armónico en el \(p.highFretText)"
+        case .lowHarmonic: return "String \(p.lowIndex + 1): harmonic at \(p.lowFretText)"
+        case .highHarmonic: return "String \(p.highIndex + 1): harmonic at \(p.highFretText)"
         case .result(let r): return r.verdict.advice
-        case .finished: return "Chequeo completo"
+        case .finished: return "Check complete"
         }
     }
 

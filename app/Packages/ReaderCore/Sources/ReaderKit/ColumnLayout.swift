@@ -1,17 +1,17 @@
 import Foundation
 
-/// Detección de columnas a partir de un perfil de tinta vertical (puro, sin PDFKit).
+/// Column detection from a vertical ink profile (pure, no PDFKit).
 public enum ColumnLayout {
-    /// `ink[i]` = fracción de píxeles oscuros en la franja vertical i (0…1), de izquierda a derecha, ya limitada al contenido de la página.
-    /// Devuelve los rangos de columnas en fracciones 0…1 del ancho del perfil: uno solo (0…1) si no hay canal central claro,
-    /// o dos si hay un canal vacío de al menos `minGutter` del ancho situado entre `centerBand` (p. ej. 0.35…0.65).
+    /// `ink[i]` = fraction of dark pixels in vertical strip i (0…1), left to right, already limited to the page content.
+    /// Returns the column ranges as fractions 0…1 of the profile width: a single one (0…1) if there is no clear central gutter,
+    /// or two if there is an empty gutter of at least `minGutter` of the width lying within `centerBand` (e.g. 0.35…0.65).
     public static func columns(ink: [Double], minGutter: Double = 0.012, emptyBelow: Double = 0.004,
                                centerBand: ClosedRange<Double> = 0.35...0.65) -> [ClosedRange<Double>] {
         let n = ink.count
         guard n > 0 else { return [0...1] }
         let nd = Double(n)
         let minRun = max(1, Int((minGutter * nd).rounded(.up)))
-        // Tramos vacíos consecutivos cuyo centro cae en la banda central; gana el más ancho.
+        // Consecutive empty runs whose centre falls in the central band; the widest wins.
         var best: (start: Int, end: Int)?
         var i = 0
         while i < n {
@@ -24,7 +24,7 @@ public enum ColumnLayout {
             i = j + 1
         }
         guard let g = best else { return [0...1] }
-        // Cada columna se recorta a donde de verdad empieza y acaba su tinta.
+        // Each column is trimmed to where its ink really starts and ends.
         func trimmed(_ lo: Int, _ hi: Int) -> ClosedRange<Double>? {
             guard lo <= hi, let a = (lo...hi).first(where: { ink[$0] >= emptyBelow }),
                   let b = (lo...hi).last(where: { ink[$0] >= emptyBelow }) else { return nil }
@@ -34,7 +34,7 @@ public enum ColumnLayout {
         return [l, r]
     }
 
-    /// Columna (índice) que contiene la fracción horizontal `x`; la más cercana si cae en el canal.
+    /// Column (index) containing the horizontal fraction `x`; the nearest one if it falls in the gutter.
     public static func index(of x: Double, in columns: [ClosedRange<Double>]) -> Int {
         guard !columns.isEmpty else { return 0 }
         if let i = columns.firstIndex(where: { $0.contains(x) }) { return i }

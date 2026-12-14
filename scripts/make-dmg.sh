@@ -27,7 +27,7 @@ Stringed Hands
 
 1. Drag "Stringed Hands" onto the Applications folder.
 2. Open it from Applications. macOS says it cannot check the app for malicious software,
-   because it is not notarized by Apple (that costs a paid developer account).
+   because it is not notarized by Apple.
 3. Open System Settings › Privacy & Security, scroll down and click "Open Anyway" next to
    Stringed Hands, then confirm. You only do this once.
 

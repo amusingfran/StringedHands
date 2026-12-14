@@ -1,12 +1,9 @@
-# Grabaciones reales (opcional)
+# Real recordings (optional)
 
-Coloca aquí grabaciones reales de instrumentos para validar el detector con audio de verdad:
+Put real instrument recordings here to check the detector against real audio:
 
-- Formato: WAV mono a 48 kHz.
-- Nombre: `<instrumento>_<nota>.wav`, por ejemplo `guitar_E2.wav`, `bass_B0.wav`, `guitar_F#3.wav`.
-- La nota del nombre (notación anglosajona, A4 = 440 Hz) es la frecuencia esperada.
+- Format: mono WAV at 48 kHz.
+- Name: `<instrument>_<note>.wav`, for example `guitar_E2.wav`, `bass_B0.wav`, `guitar_F#3.wav`.
+- The note in the name (English names, A4 = 440 Hz) is the expected pitch.
 
-El test `realRecordingFixtures` carga automáticamente los WAV que haya en esta carpeta
-(con AVFoundation, solo en el target de pruebas), analiza una ventana 150 ms después del ataque
-y verifica que no haya errores de octava (desviación menor a 50 cents respecto a la nota nominal).
-Si la carpeta no contiene WAV, el test se omite sin fallar.
+The `realRecordingFixtures` test loads any WAV files in this folder (with AVFoundation, test target only), analyses a window 150 ms after the attack and checks there are no octave errors (under 50 cents from the named note). With no WAV files here, the test is skipped without failing.

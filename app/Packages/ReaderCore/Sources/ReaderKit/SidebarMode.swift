@@ -2,7 +2,7 @@ import Foundation
 
 public enum SidebarMode: String, Codable, Sendable { case thumbnails, outline, annotations }
 
-/// Pestaña activa de la barra lateral, recordada entre ejecuciones.
+/// Active sidebar tab, remembered between runs.
 public struct SidebarPreferences {
     private let defaults: UserDefaults
     private static let key = "sidebarMode"
@@ -13,12 +13,12 @@ public struct SidebarPreferences {
         nonmutating set { defaults.set(newValue?.rawValue, forKey: Self.key) }
     }
 
-    /// Pestañas que se ofrecen: sin índice en el PDF, la de índice no existe (solo miniaturas y anotaciones).
+    /// Tabs offered: with no outline in the PDF, the outline tab doesn't exist (only thumbnails and annotations).
     public static func availableModes(hasOutline: Bool) -> [SidebarMode] {
         hasOutline ? [.thumbnails, .outline, .annotations] : [.thumbnails, .annotations]
     }
 
-    /// Modo inicial: el guardado, salvo que pida índice y el PDF no tenga; sin preferencia, índice si existe.
+    /// Initial mode: the saved one, unless it asks for the outline and the PDF has none; with no preference, outline if present.
     public static func initialMode(stored: SidebarMode?, hasOutline: Bool) -> SidebarMode {
         switch stored {
         case .outline?: return hasOutline ? .outline : .thumbnails

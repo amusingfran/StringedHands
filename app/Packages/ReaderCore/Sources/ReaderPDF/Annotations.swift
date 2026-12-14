@@ -3,25 +3,25 @@ import CoreGraphics
 import AppKit
 import PDFKit
 
-// MARK: - Registro -> anotación de PDFKit
+// MARK: - Record -> PDFKit annotation
 
 public enum AnnotationRenderer {
-    /// Las anotaciones propias se reconocen por `userName` (= id del registro).
+    /// Our own annotations are recognised by `userName` (= the record id).
     public static func isOurs(_ a: PDFAnnotation) -> UUID? { a.userName.flatMap(UUID.init(uuidString:)) }
 
     public static func nsColor(_ c: RGBA) -> NSColor { NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a) }
 
-    /// Tamaño fijo del icono de nota en pantalla (puntos de vista), sea cual sea el zoom.
+    /// Fixed on-screen size of the note icon (view points), whatever the zoom.
     public static let noteIconSize: CGFloat = 20
 
-    /// Caja de página del icono de una nota para un zoom dado: esquina superior izquierda fija, lado = 20 pt de pantalla.
-    /// El registro guardado no cambia (sigue siendo un cuadrado de 20 pt de página).
+    /// Page box of a note's icon for a given zoom: top-left corner fixed, side = 20 screen pt.
+    /// The saved record doesn't change (it stays a 20 pt page square).
     public static func noteIconBounds(_ stored: CGRect, scale: CGFloat) -> CGRect {
         let side = noteIconSize / max(scale, 0.01)
         return CGRect(x: stored.minX, y: stored.maxY - side, width: side, height: side)
     }
 
-    /// Reajusta el icono de las notas ya pintadas a un nuevo zoom (sin recrear las anotaciones). Devuelve las páginas tocadas.
+    /// Resizes the icon of already drawn notes to a new zoom (without recreating the annotations). Returns the pages touched.
     @discardableResult
     public static func resizeNoteIcons(_ records: [AnnotationRecord], in doc: PDFDocument, scale: CGFloat) -> Set<Int> {
         var touched = Set<Int>()
@@ -58,7 +58,7 @@ public enum AnnotationRenderer {
         return a
     }
 
-    /// Quita las anotaciones propias de todas las páginas y vuelve a pintar las del almacén.
+    /// Removes our annotations from every page and redraws those in the store.
     public static func sync(_ records: [AnnotationRecord], into doc: PDFDocument, noteScale: CGFloat = 1) {
         for i in 0..<doc.pageCount {
             guard let p = doc.page(at: i) else { continue }
@@ -70,10 +70,10 @@ public enum AnnotationRenderer {
     }
 }
 
-// MARK: - Selección -> registros
+// MARK: - Selection -> records
 
 public enum AnnotationBuilder {
-    /// Un registro por página tocada, con un rectángulo por línea de texto.
+    /// One record per page touched, with one rectangle per text line.
     public static func records(from selection: PDFSelection, in doc: PDFDocument, kind: AnnotationKind, color: RGBA) -> [AnnotationRecord] {
         var byPage: [Int: [CGRect]] = [:]
         for line in selection.selectionsByLine() {
@@ -95,7 +95,7 @@ public enum AnnotationBuilder {
 public enum AnnotationExporter {
     public enum Failure: Error { case cannotOpen, cannotWrite }
 
-    /// Escribe una copia del PDF con las anotaciones del almacén; el original no se modifica.
+    /// Writes a copy of the PDF with the store's annotations; the original isn't modified.
     public static func export(source: URL, records: [AnnotationRecord], to dest: URL) throws {
         guard let doc = PDFDocument(url: source) else { throw Failure.cannotOpen }
         AnnotationRenderer.sync(records, into: doc)

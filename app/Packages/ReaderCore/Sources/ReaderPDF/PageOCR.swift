@@ -7,7 +7,7 @@ import AppKit
 
 public protocol Cancellable: AnyObject { func cancel() }
 
-/// Token de una petición: `cancel()` evita que empiece y, si ya está reconociendo, cancela la petición de Vision.
+/// Request token: `cancel()` keeps it from starting and, if already recognising, cancels the Vision request.
 public final class OCRToken: Cancellable {
     private let lock = NSLock()
     private var flag = false
@@ -20,13 +20,13 @@ public final class OCRToken: Cancellable {
     fileprivate func setHandler(_ f: (() -> Void)?) { lock.lock(); onCancel = f; lock.unlock() }
 }
 
-/// OCR opcional y bajo demanda de UNA página cada vez (decisión D6). Nunca recorre el libro por su cuenta.
-/// Una cola serie de utilidad con su PROPIO PDFDocument(url:) (nunca el de la interfaz fuera del hilo principal), que se
-/// suelta tras 30 s sin trabajo; como mucho un reconocimiento a la vez. Resultado en memoria (LRU de 5 páginas) y en
-/// `~/Library/Caches/Reader/ocr/<documentID>/<página>.json` (página en base 0), con tope de disco de 200 MB.
+/// Optional, on-demand OCR of ONE page at a time (decision D6). It never walks the book on its own.
+/// A serial utility queue with its OWN PDFDocument(url:) (never the interface's one off the main thread), which is
+/// released after 30 s idle; at most one recognition at a time. Result in memory (LRU of 5 pages) and in
+/// `~/Library/Caches/Reader/ocr/<documentID>/<page>.json` (0-based page), with a 200 MB disk cap.
 public final class PageOCR {
     public static let defaultsKey = "ocrEnabled"
-    /// Preferencia «Reconocer texto en páginas escaneadas»; apagada por defecto.
+    /// "Recognise text in scanned pages" preference; off by default.
     public static var enabled: Bool {
         get { UserDefaults.standard.bool(forKey: defaultsKey) }
         set { UserDefaults.standard.set(newValue, forKey: defaultsKey) }
@@ -48,7 +48,7 @@ public final class PageOCR {
     private var idleWork: DispatchWorkItem?
     private var scannedMemo: [Int: Bool] = [:]
     private var writes = 0
-    /// Última duración de un reconocimiento (ms); para mediciones.
+    /// Last recognition duration (ms); for measurements.
     public private(set) var lastMillis = 0
 
     public init(url: URL, documentID: String?, cacheRoot: URL? = nil, capBytes: Int = OCRCachePolicy.capBytes, targetBytes: Int = OCRCachePolicy.targetBytes) {
@@ -56,11 +56,11 @@ public final class PageOCR {
         self.capBytes = capBytes; self.targetBytes = targetBytes
     }
 
-    // MARK: Caché (sin reconocer nunca)
+    // MARK: Cache (never recognises)
 
     private func fileURL(_ page: Int) -> URL? { documentID.map { root.appendingPathComponent($0, isDirectory: true).appendingPathComponent("\(page).json") } }
 
-    /// Resultado ya guardado (memoria o disco) o nil. No reconoce nunca: lo usa el panel de Notas.
+    /// Already saved result (memory or disk) or nil. Never recognises: used by the Notes panel.
     public func cachedLines(for page: Int) -> [OCRLine]? {
         lock.lock(); let m = memory.get(page); lock.unlock()
         if let m { return m }
@@ -80,7 +80,7 @@ public final class PageOCR {
         if writes == 1 || writes % 25 == 0 { enforceCap() }
     }
 
-    /// Si la caché pasa del tope, borra las carpetas de libros modificadas hace más tiempo (el actual el último) hasta ~150 MB.
+    /// If the cache exceeds the cap, deletes the least recently modified book folders (the current one last) down to ~150 MB.
     func enforceCap() {
         let fm = FileManager.default
         guard let dirs = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return }
@@ -109,7 +109,7 @@ public final class PageOCR {
         return own
     }
 
-    /// ¿La página no tiene capa de texto? (solo se reconocen esas). Memoizado; en la cola.
+    /// Does the page lack a text layer? (only those are recognised). Memoised; on the queue.
     private func isScannedOnQueue(_ page: Int) -> Bool {
         if let m = scannedMemo[page] { return m }
         guard let p = doc?.page(at: page) else { return false }
@@ -129,13 +129,13 @@ public final class PageOCR {
         if let c = cachedLines(for: page) { return c }
         guard token?.isCancelled != true else { return nil }
         let t0 = Date()
-        // Con el ayudante `readerocr` el modelo de Vision vive fuera de la app y se libera al terminar (30 s de reposo).
-        // Cancelar NO mata al ayudante: la app descarta el resultado y él termina la página y la deja en la caché.
+        // With the `readerocr` helper, the Vision model lives outside the app and is freed on exit (30 s idle).
+        // Cancelling does NOT kill the helper: the app drops the result and the helper finishes the page and caches it.
         if let exe = Self.helperExecutable, helperCrashes < 2 {
             switch viaHelper(exe, page) {
             case .lines(let l): lastMillis = Int(Date().timeIntervalSince(t0) * 1000); return l
-            case .failed: return nil                      // la página falló (o venció el vigilante): reintentable, sin repetirla en proceso
-            case .unavailable: if token?.isCancelled == true { return nil }     // no arrancó o cayó: se recurre al motor en proceso
+            case .failed: return nil                      // the page failed (or the watchdog fired): retryable, without repeating it in-process
+            case .unavailable: if token?.isCancelled == true { return nil }     // didn't start or crashed: fall back to the in-process engine
             }
         }
         if token?.isCancelled == true { return nil }
@@ -148,7 +148,7 @@ public final class PageOCR {
         if result == nil, token?.isCancelled != true {
             result = autoreleasepool { OCREngine.recognize(page: p, token: token) }
         }
-        // Una página en blanco se puede guardar. Un error de Vision debe admitir otro intento.
+        // A blank page can be saved. A Vision error must allow another attempt.
         guard let lines = result, token?.isCancelled != true else { return nil }
         lastMillis = Int(Date().timeIntervalSince(t0) * 1000)
         let sorted = OCRText.readingOrder(lines)
@@ -157,7 +157,7 @@ public final class PageOCR {
     }
 
     // MARK: Ayudante (proceso aparte)
-    /// `readerocr` junto al ejecutable (`.build/<cfg>/`, `Contents/MacOS`) o en `Contents/Helpers`; nil en las pruebas.
+    /// `readerocr` next to the executable (`.build/<cfg>/`, `Contents/MacOS`) or in `Contents/Helpers`; nil in tests.
     static var helperExecutable: URL? {
         guard ProcessInfo.processInfo.environment["READER_OCR_INPROCESS"] == nil, let exe = Bundle.main.executableURL else { return nil }
         let dir = exe.deletingLastPathComponent()
@@ -168,15 +168,15 @@ public final class PageOCR {
     private var helper: OCRHelperProcess?
     private var helperIdle: DispatchWorkItem?
     private var helperCrashes = 0
-    /// Vigilante: una sola petición que pase de esto mata al ayudante (colgado). Normal: 0,3 s por página.
+    /// Watchdog: a single request past this kills the (hung) helper. Normal: 0.3 s per page.
     static var watchdogSeconds: Double = 180
 
     private enum HelperResult { case lines([OCRLine]), failed, unavailable }
 
-    // Observadores del estado (preparando Vision / reconociendo página N); se avisa en el hilo principal.
+    // State observers (preparing Vision / recognising page N); notified on the main thread.
     private var observers: [UUID: @MainActor (OCRPhase) -> Void] = [:]
     private var phase = OCRPhase.idle
-    /// Registra un observador de la fase; el token devuelto lo quita al cancelarse. Llamar en el hilo principal.
+    /// Registers a phase observer; the returned token removes it when cancelled. Call on the main thread.
     public func observePhase(_ f: @escaping @MainActor (OCRPhase) -> Void) -> Cancellable {
         let id = UUID()
         lock.lock(); observers[id] = f; let p = phase; lock.unlock()
@@ -191,8 +191,8 @@ public final class PageOCR {
         DispatchQueue.main.async { MainActor.assumeIsolated { obs.forEach { $0(p) } } }
     }
 
-    /// Arranca el ayudante ya (para que su preparación se solape con lo que hace el usuario). Idempotente; no bloquea.
-    /// Solo con el OCR activado: lo llaman el inicio de una selección, la apertura del texto reajustable y la búsqueda.
+    /// Starts the helper now (so its preparation overlaps with what the user does). Idempotent; non-blocking.
+    /// Only with OCR enabled: called at the start of a selection, when opening reflowable text and on search.
     public func prewarm() {
         guard PageOCR.enabled, let exe = Self.helperExecutable else { return }
         queue.async { [self] in
@@ -213,7 +213,7 @@ public final class PageOCR {
     }
 
     private func scheduleHelperIdle() {
-        // Un solo trabajo de reposo: a los 30 s sin peticiones el proceso termina y su memoria vuelve al sistema
+        // A single idle job: after 30 s without requests the process exits and its memory goes back to the system
         let w = DispatchWorkItem { [weak self] in self?.helper?.terminate(); self?.helper = nil; self?.publish(.idle) }
         helperIdle = w
         queue.asyncAfter(deadline: .now() + 30, execute: w)
@@ -225,7 +225,7 @@ public final class PageOCR {
         guard let h = helper else { return .unavailable }
         let out = fileURL(page) ?? FileManager.default.temporaryDirectory.appendingPathComponent("reader-ocr-\(getpid())-\(page).json")
         try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Vigilante sin sondeo: un único DispatchWorkItem (la cola está bloqueada en la petición, por eso va en otra)
+        // Watchdog without polling: a single DispatchWorkItem (the queue is blocked on the request, so it lives elsewhere)
         let dog = DispatchWorkItem { h.killedByWatchdog = true; h.terminate() }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.watchdogSeconds, execute: dog)
         let r = h.request(path: url.path, page: page, out: out.path)
@@ -248,17 +248,17 @@ public final class PageOCR {
         return .lines(pg.lines)
     }
 
-    /// Termina el ayudante (al cerrar la app o el documento).
+    /// Terminates the helper (when closing the app or the document).
     public func shutdown() { queue.sync { helperIdle?.cancel(); helper?.terminate(); helper = nil; own = nil }; publish(.idle) }
 
-    /// Reconoce (o lee de la caché) la página `page` (base 0). `completion` se llama en el hilo principal; nunca si se canceló.
-    /// Solo reconoce páginas sin capa de texto: en una con texto devuelve [] sin trabajar. Un fallo también da [].
+    /// Recognises (or reads from cache) page `page` (0-based). `completion` is called on the main thread; never if cancelled.
+    /// Only recognises pages without a text layer: one with text returns [] without work. A failure also gives [].
     @discardableResult
     public func text(for page: Int, completion: @escaping @MainActor ([OCRLine]) -> Void) -> Cancellable {
         textResult(for: page) { completion($0 ?? []) }
     }
 
-    /// Como `text(for:)`, pero distingue el fallo (nil: el ayudante falló o venció) de «sin texto» ([]); el fallo es reintentable.
+    /// Like `text(for:)`, but tells failure (nil: the helper failed or timed out) from "no text" ([]); failure is retryable.
     @discardableResult
     public func textResult(for page: Int, completion: @escaping @MainActor ([OCRLine]?) -> Void) -> Cancellable {
         let token = OCRToken()
@@ -274,21 +274,21 @@ public final class PageOCR {
         return token
     }
 
-    /// Variante bloqueante para trabajo en segundo plano (refprobe, pruebas): no llamar desde el hilo principal.
+    /// Blocking variant for background work (refprobe, tests): don't call from the main thread.
     public func textBlocking(page: Int) -> [OCRLine] {
         queue.sync { cachedLines(for: page) ?? (isScannedOnQueue(page) ? (recognize(page, token: nil) ?? []) : []) }
     }
 
-    /// Fuerza el reconocimiento aunque la página tenga texto (solo diagnóstico).
+    /// Forces recognition even if the page has text (diagnostics only).
     public func recognizeForced(page: Int) -> [OCRLine] { queue.sync { recognize(page, token: nil) ?? [] } }
 
-    // MARK: Búsqueda página a página
+    // MARK: Page-by-page search
 
-    /// Recorre las páginas escaneadas desde `start` hacia delante (con vuelta) buscando `query`: cada página es un trabajo
-    /// aparte en la cola serie, así que una petición del usuario (seleccionar, citar) se cuela entre dos páginas.
-    /// Cancelable (la página en curso termina en el ayudante y queda en la caché). Las páginas con texto se saltan.
-    /// `progress(página, vistas, total)` se avisa antes de reconocer una no guardada y cada 16 páginas leídas de la caché.
-    /// Una página que falla se salta (no se reintenta en este recorrido).
+    /// Walks the scanned pages from `start` onward (wrapping) looking for `query`: each page is a separate job
+    /// on the serial queue, so a user request (select, cite) slips in between two pages.
+    /// Cancellable (the page in progress finishes in the helper and stays cached). Pages with text are skipped.
+    /// `progress(page, seen, total)` is reported before recognising an unsaved page and every 16 pages read from cache.
+    /// A failing page is skipped (not retried in this pass).
     @discardableResult
     public func search(query: String, from start: Int, count: Int,
                        progress: @escaping @MainActor (Int, Int, Int) -> Void,
@@ -321,8 +321,8 @@ public final class PageOCR {
     }
 }
 
-/// Proceso `readerocr` (protocolo en `Sources/readerocr/main.swift`). Solo se usa desde la cola de `PageOCR`;
-/// `terminate()` puede llamarse desde cualquier hilo (vigilante, reposo, cierre). Nunca se llama al cancelar una petición.
+/// `readerocr` process (protocol in `Sources/readerocr/main.swift`). Only used from the `PageOCR` queue;
+/// `terminate()` may be called from any thread (watchdog, idle, shutdown). Never called when cancelling a request.
 final class OCRHelperProcess {
     enum Outcome { case done, failed, eof }
     private let proc = Process()
@@ -339,7 +339,7 @@ final class OCRHelperProcess {
         do { try proc.run() } catch { return nil }
     }
 
-    /// Lee la siguiente línea reconocible; nil en EOF (el proceso terminó).
+    /// Reads the next recognisable line; nil at EOF (the process exited).
     private func nextMessage() -> OCRHelperMessage? {
         while true {
             if let nl = buffer.firstIndex(of: 10) {
@@ -371,13 +371,13 @@ final class OCRHelperProcess {
     deinit { terminate() }
 }
 
-/// Render + Vision de una página: lo comparten la app (sin ayudante) y `readerocr`.
+/// Render + Vision for a page: shared by the app (without helper) and `readerocr`.
 public enum OCREngine {
     static let maxSide: CGFloat = 2600, targetScale: CGFloat = 2
     private static let warmUpLock = NSLock()
     private static var didWarmUp = false
 
-    /// Reconocimiento de prueba (una palabra dibujada) para que Vision prepare su modelo antes de la primera página real.
+    /// Test recognition (one drawn word) so Vision prepares its model before the first real page.
     public static func warmUp() {
         warmUpLock.lock(); defer { warmUpLock.unlock() }
         guard !didWarmUp else { return }
@@ -428,7 +428,7 @@ public enum OCREngine {
                 guard let c = o.topCandidates(1).first else { continue }
                 let t = c.string.trimmingCharacters(in: .whitespacesAndNewlines)
                 if t.isEmpty { continue }
-                let b = o.boundingBox       // normalizado, origen abajo-izquierda, en el espacio ya girado
+                let b = o.boundingBox       // normalised, origin bottom-left, in the already rotated space
                 let d = CGRect(x: b.minX * ds.width, y: b.minY * ds.height, width: b.width * ds.width, height: b.height * ds.height)
                 lines.append(OCRLine(text: t, rect: PageGeometry.toPage(d, cb: cb, rotation: rot), confidence: c.confidence))
             }

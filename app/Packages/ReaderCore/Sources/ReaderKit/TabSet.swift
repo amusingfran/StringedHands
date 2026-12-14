@@ -6,15 +6,15 @@ public enum TabSide: Int, Sendable {
     public var other: TabSide { self == .left ? .right : .left }
 }
 
-/// Pestañas de una ventana y cuáles se ven. Lógica pura (sin UI): las pestañas tienen un identificador estable,
-/// `order` es el orden de la barra y `shown` lo que muestran los paneles (1 o 2, de izquierda a derecha).
-/// Dividir no cierra nada: el lado que se quita vuelve a ser una pestaña más.
+/// Tabs of a window and which are shown. Pure logic (no UI): tabs have a stable identifier,
+/// `order` is the bar order and `shown` is what the panes show (1 or 2, left to right).
+/// Splitting closes nothing: the side that is removed becomes just another tab.
 public struct TabSet: Equatable, Sendable {
     public private(set) var order: [Int] = []
     public private(set) var shown: [Int] = []
-    /// Panel con el foco (índice en `shown`).
+    /// Pane with focus (index in `shown`).
     public private(set) var active = 0
-    /// Pestaña fija (la biblioteca): siempre la primera, no se cierra, no se mueve y no cuenta para ⌘1…⌘9.
+    /// Pinned tab (the library): always first, never closes or moves, and doesn't count for ⌘1…⌘9.
     public private(set) var pinned: Int?
     private var nextID = 1
 
@@ -27,7 +27,7 @@ public struct TabSet: Equatable, Sendable {
     public func slot(of id: Int) -> Int? { shown.firstIndex(of: id) }
     public func contains(_ id: Int) -> Bool { order.contains(id) }
 
-    /// Crea la pestaña fija al principio de la barra (una sola). Si no había ninguna, queda a la vista.
+    /// Creates the pinned tab at the start of the bar (only one). If there were none, it is shown.
     @discardableResult
     public mutating func addPinned() -> Int {
         if let p = pinned { return p }
@@ -36,10 +36,10 @@ public struct TabSet: Equatable, Sendable {
         if shown.isEmpty { shown = [id]; active = 0 }
         return id
     }
-    /// Pestañas de documento (todas menos la fija), en orden de barra.
+    /// Document tabs (all but the pinned one), in bar order.
     public var documents: [Int] { order.filter { $0 != pinned } }
 
-    /// Crea una pestaña justo después de `after` (por defecto, la activa) sin mostrarla. Si no había ninguna, queda a la vista.
+    /// Creates a tab right after `after` (by default, the active one) without showing it. If there were none, it is shown.
     @discardableResult
     public mutating func add(after: Int? = nil) -> Int {
         let id = nextID; nextID += 1
@@ -48,7 +48,7 @@ public struct TabSet: Equatable, Sendable {
         return id
     }
 
-    /// Pestaña nueva que pasa a verse en el panel activo (la que se veía allí queda como pestaña de fondo).
+    /// New tab shown in the active pane (the one shown there stays as a background tab).
     @discardableResult
     public mutating func open() -> Int {
         let id = add()
@@ -56,7 +56,7 @@ public struct TabSet: Equatable, Sendable {
         return id
     }
 
-    /// Selecciona una pestaña: si ya se ve, su panel recibe el foco; si no, ocupa el panel activo.
+    /// Selects a tab: if it's already shown, its pane gets focus; otherwise it takes the active pane.
     public mutating func show(_ id: Int) {
         guard order.contains(id) else { return }
         if id == pinned || shown.isEmpty {
@@ -68,14 +68,14 @@ public struct TabSet: Equatable, Sendable {
         }
     }
 
-    /// ¿Soltar esta pestaña en ese lado cambiaría algo? (para pintar o no el indicador)
+    /// Would dropping this tab on that side change anything? (to decide whether to draw the indicator)
     public func canDrop(_ id: Int, on side: TabSide) -> Bool {
         guard id != pinned, order.contains(id), let cur = shown.first, cur != pinned else { return false }
         return isSplit ? shown[side.rawValue] != id : cur != id
     }
 
-    /// Arrastrar una pestaña a un lado: se ve allí y el otro lado muestra lo que se veía antes.
-    /// Con dos paneles, si ya se veía en el otro lado se intercambian; si no, desplaza a la que estaba en ese lado (que sigue abierta).
+    /// Dragging a tab to a side: it shows there and the other side shows what was shown before.
+    /// With two panes, if it was already shown on the other side they swap; otherwise it replaces the one on that side (which stays open).
     @discardableResult
     public mutating func drop(_ id: Int, on side: TabSide) -> Bool {
         guard canDrop(id, on: side) else { return false }
@@ -89,7 +89,7 @@ public struct TabSet: Equatable, Sendable {
         return true
     }
 
-    /// Cierra una pestaña. Con la división abierta, el otro lado se queda solo; con un solo panel se ve la vecina.
+    /// Closes a tab. With the split open, the other side remains alone; with a single pane the neighbour is shown.
     public mutating func close(_ id: Int) {
         guard id != pinned, let i = order.firstIndex(of: id) else { return }
         order.remove(at: i)
@@ -102,13 +102,13 @@ public struct TabSet: Equatable, Sendable {
         active = 0
     }
 
-    /// Cierra todas menos una, que pasa a verse sola.
+    /// Closes all but one, which is then shown alone.
     public mutating func closeOthers(keeping id: Int) {
         guard order.contains(id) else { return }
         order = (pinned.map { [$0] } ?? []) + (id == pinned ? [] : [id]); shown = [id]; active = 0
     }
 
-    /// Cierra el panel `slot`: su pestaña sigue en la barra y el otro panel se queda solo. false si no hay división.
+    /// Closes pane `slot`: its tab stays in the bar and the other pane remains alone. false if there is no split.
     @discardableResult
     public mutating func closeSide(_ slot: Int) -> Bool {
         guard isSplit, (0..<2).contains(slot) else { return false }
@@ -116,27 +116,27 @@ public struct TabSet: Equatable, Sendable {
         return true
     }
 
-    /// Quita la división conservando el panel activo.
+    /// Removes the split, keeping the active pane.
     @discardableResult
     public mutating func unsplit() -> Bool { closeSide(1 - active) }
 
-    /// Da el foco a un panel. false si no existe o ya lo tenía.
+    /// Gives focus to a pane. false if it doesn't exist or already had it.
     @discardableResult
     public mutating func activateSlot(_ slot: Int) -> Bool {
         guard shown.indices.contains(slot), slot != active else { return false }
         active = slot; return true
     }
 
-    /// Alterna el foco entre paneles; con uno solo no hace nada.
+    /// Toggles focus between panes; with only one it does nothing.
     public mutating func focusNextSlot() { if isSplit { active = 1 - active } }
 
-    /// Pestaña siguiente (+1) o anterior (−1) a la activa, en círculo.
+    /// Next (+1) or previous (−1) tab from the active one, wrapping around.
     public mutating func select(offset: Int) {
         guard let cur = activeTab, let i = order.firstIndex(of: cur), order.count > 1 else { return }
         show(order[((i + offset) % order.count + order.count) % order.count])
     }
 
-    /// ⌘1…⌘9: el documento número `n` (1 = primero, sin contar la pestaña fija); ⌘9 va al último, como en los navegadores. false si no existe.
+    /// ⌘1…⌘9: document number `n` (1 = first, not counting the pinned tab); ⌘9 goes to the last, as in browsers. false if it doesn't exist.
     @discardableResult
     public mutating func select(number n: Int) -> Bool {
         let docs = documents
@@ -146,7 +146,7 @@ public struct TabSet: Equatable, Sendable {
         show(docs[n - 1]); return true
     }
 
-    /// Reordena la barra: la pestaña pasa al hueco `index` (contado antes de quitarla de su sitio).
+    /// Reorders the bar: the tab moves to slot `index` (counted before removing it from its place).
     public mutating func move(_ id: Int, toIndex index: Int) {
         guard id != pinned, let from = order.firstIndex(of: id) else { return }
         order.remove(at: from)
@@ -155,20 +155,20 @@ public struct TabSet: Equatable, Sendable {
     }
 }
 
-/// Pila acotada de documentos cerrados (⇧⌘T los reabre del más reciente al más antiguo). Lógica pura: guarda rutas.
+/// Bounded stack of closed documents (⇧⌘T reopens them from newest to oldest). Pure logic: stores paths.
 public struct ClosedTabStack: Equatable, Sendable {
     public private(set) var paths: [String] = []
     public let limit: Int
     public init(limit: Int = 12) { self.limit = max(1, limit) }
     public var isEmpty: Bool { paths.isEmpty }
 
-    /// Apunta un documento cerrado; si ya estaba en la pila sube al tope (sin duplicados).
+    /// Records a closed document; if it was already in the stack it moves to the top (no duplicates).
     public mutating func push(_ path: String) {
         paths.removeAll { $0 == path }
         paths.append(path)
         if paths.count > limit { paths.removeFirst(paths.count - limit) }
     }
-    /// El cerrado más recientemente que cumple `isValid` (p. ej. que el archivo siga existiendo); los que no valen se descartan.
+    /// The most recently closed one that satisfies `isValid` (e.g. the file still exists); invalid ones are dropped.
     public mutating func pop(where isValid: (String) -> Bool = { _ in true }) -> String? {
         while let p = paths.popLast() { if isValid(p) { return p } }
         return nil
