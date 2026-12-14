@@ -5,10 +5,12 @@ App nativa de macOS para practicar guitarra sin salir de una sola ventana:
 - metrónomo polirrítmico (Polymeter) y afinador;
 - biblioteca de métodos en PDF y EPUB, de videos y de audio (los tracks de tus libros), con carpetas;
 - rutinas guiadas por bloques y diario de práctica en Markdown;
-- estadísticas y entrenador de diapasón;
+- estadísticas y un entrenador de diapasón que se juega con tu guitarra conectada: seis juegos y un camino gradual que empieza con dos notas;
 - acordes, escalas y modos con digitaciones para tu afinación, y un piano de referencia que suena.
 
 Gratis, sin cuenta y sin suscripción. Tus datos son archivos de texto en tu propia carpeta.
+
+![Stringed Hands](docs/media/ads/hero-16x9.png)
 
 ![Home](docs/screenshots/home.png)
 
@@ -62,8 +64,11 @@ En el reproductor de una tab, **Play along** te deja elegir la grabación (la ca
 | ![Chords](docs/screenshots/chords.png) | ![Modes](docs/screenshots/modes-dark.png) |
 | ![Scales](docs/screenshots/scales.png) | ![Piano](docs/screenshots/piano-dark.png) |
 | ![Tuner](docs/screenshots/tuner-dark.png) | ![Polymeter](docs/screenshots/polymeter-dark.png) |
+| ![Fretboard trainer](docs/screenshots/fretboard.png) | |
 
 Las capturas usan datos de demostración y un estudio original (*First light étude*).
+
+Material para prensa y redes en [`docs/media`](docs/media): 20 capturas en claro y oscuro (`stills/`) y anuncios (`ads/`). Las ilustraciones se generaron con IA, sin marcas.
 
 ## Estructura
 | Carpeta | Contenido |

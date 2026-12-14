@@ -101,7 +101,7 @@ checksum = "55ca83137a482d61d916ceb1eba52a684f98004f18e0cafea230fe5579c178a3"
 
 [[package]]
 name = "audio-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "assert_no_alloc",
  "cpal",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "gp-format"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "quick-xml",
  "thiserror 2.0.21",
@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "journal"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "tempfile",
 ]
@@ -655,7 +655,7 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "library"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "gp-format",
  "quick-xml",
@@ -704,14 +704,14 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "metronome-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "metronome-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "assert_no_alloc",
  "cpal",
@@ -1101,7 +1101,7 @@ dependencies = [
 
 [[package]]
 name = "score-layout"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "gp-format",
 ]
@@ -1181,7 +1181,7 @@ dependencies = [
 
 [[package]]
 name = "session"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "shlex"
@@ -1237,7 +1237,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stringhub-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "audio-engine",
  "gp-format",
@@ -1254,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "stringhub-mcp"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "journal",
  "libc",
@@ -1293,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "tab-timing"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "gp-format",
  "proptest",
@@ -1301,7 +1301,7 @@ dependencies = [
 
 [[package]]
 name = "tabctl"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "audio-engine",
  "gp-format",

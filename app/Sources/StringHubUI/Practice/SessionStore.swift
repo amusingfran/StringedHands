@@ -80,8 +80,12 @@ public final class SessionStore {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Guitar", isDirectory: true)
     }
 
+    /// False in previews and renders: nothing opens the microphone.
+    @ObservationIgnored public let audioEnabled: Bool
+
     public init(hub: HubStore, audio: Bool = true) {
         self.hub = hub
+        audioEnabled = audio
         let saved = UserDefaults.standard.string(forKey: Self.dataFolderKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
         let folder = saved ?? Self.defaultDataFolder
         dataFolder = folder
@@ -393,6 +397,7 @@ public final class SessionStore {
     @ObservationIgnored private var inputUsers = Set<String>()
 
     public func acquireInput(_ who: String) {
+        guard audioEnabled else { return }
         inputUsers.insert(who)
         if tuner.isRecording { tuner.adoptCapture() } else { Task { await tuner.start() } }
     }
