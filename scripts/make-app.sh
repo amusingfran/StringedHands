@@ -7,6 +7,8 @@ export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+export MACOSX_DEPLOYMENT_TARGET=26.0
+./scripts/fetch-assets.sh
 ./scripts/build-ffi.sh
 (cd app && swift build -c release --product StringHub)
 
@@ -14,7 +16,8 @@ cd "$ROOT"
 APP="$ROOT/dist.nosync/Stringed Hands.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp app/.build/release/StringHub "$APP/Contents/MacOS/StringHub"
+BIN="$(cd app && swift build -c release --show-bin-path)"
+cp "$BIN/StringHub" "$APP/Contents/MacOS/StringHub"
 # The MCP server (Settings › Assistant): a separate small program next to the app.
 cargo build -q --release -p stringhub-mcp
 cp target/release/stringhub-mcp "$APP/Contents/MacOS/stringhub-mcp"
@@ -26,8 +29,11 @@ for f in AppIcon.icns icon-graphite.png icon-bone.png "Guia de Stringed Hands.pd
     cp "app/Resources/$f" "$APP/Contents/Resources/$f"
   fi
 done
-# The SoundFonts are not bundled: the app downloads them on first launch into
-# ~/Library/Application Support/StringHub/SoundFonts (see SoundFonts.swift). Their licences ship.
+RES="$APP/Contents/Resources"
+mkdir -p "$RES/SoundFonts" "$RES/Licenses"
+cp assets/soundfonts/{GeneralUser-GS,TimGM6mb}.sf2 "$RES/SoundFonts/"
+cp LICENSE "$RES/Licenses/Stringed-Hands.txt"
+cp -R "$BIN/ReaderCore_ReaderKit.bundle" "$RES/"
 mkdir -p "$APP/Contents/Resources/Licenses" "$APP/Contents/Resources/Fonts"
 for f in assets/soundfonts/*LICENSE*; do
   [ -f "$f" ] && cp "$f" "$APP/Contents/Resources/Licenses/"

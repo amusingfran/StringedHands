@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>a11y.zoomPage</key>
+	<string>Zoom y página</string>
+	<key>alert.goToPage</key>
+	<string>Ir a página (1–%lld)</string>
+	<key>ann.applyColor</key>
+	<string>Aplicar color y opacidad actuales</string>
+	<key>ann.changeColor</key>
+	<string>Cambiar color</string>
+	<key>ann.delete</key>
+	<string>Eliminar anotación</string>
+	<key>ann.editNote</key>
+	<string>Editar nota</string>
+	<key>ann.editNoteMenu</key>
+	<string>Editar nota…</string>
+	<key>ann.exportFailed</key>
+	<string>No se pudo exportar el PDF</string>
+	<key>ann.fileName</key>
+	<string>%@ – anotaciones.md</string>
+	<key>ann.pdfName</key>
+	<string>%@ (anotado).pdf</string>
+	<key>button.cancel</key>
+	<string>Cancelar</string>
+	<key>button.go</key>
+	<string>Ir</string>
+	<key>cmd.actualSize</key>
+	<string>Tamaño real</string>
+	<key>cmd.back</key>
+	<string>Atrás en el historial</string>
+	<key>cmd.closeOtherTabs</key>
+	<string>Cerrar otras pestañas</string>
+	<key>cmd.closePane</key>
+	<string>Cerrar panel (queda como pestaña)</string>
+	<key>cmd.closeTab</key>
+	<string>Cerrar pestaña</string>
+	<key>cmd.closeWindow</key>
+	<string>Cerrar ventana</string>
+	<key>cmd.copy</key>
+	<string>Copiar</string>
+	<key>cmd.cropMargins</key>
+	<string>Recortar márgenes</string>
+	<key>cmd.darkPages</key>
+	<string>Páginas oscuras</string>
+	<key>cmd.exportAnnotated</key>
+	<string>Exportar con anotaciones…</string>
+	<key>cmd.exportMd</key>
+	<string>Exportar resumen en Markdown…</string>
+	<key>cmd.find</key>
+	<string>Buscar…</string>
+	<key>cmd.findNext</key>
+	<string>Siguiente resultado</string>
+	<key>cmd.findPrevious</key>
+	<string>Resultado anterior</string>
+	<key>cmd.fitColumn</key>
+	<string>Ajustar a columna</string>
+	<key>cmd.fitWidth</key>
+	<string>Ajustar al ancho</string>
+	<key>cmd.forward</key>
+	<string>Adelante en el historial</string>
+	<key>cmd.goToPage</key>
+	<string>Ir a página…</string>
+	<key>cmd.highlight</key>
+	<string>Resaltar</string>
+	<key>cmd.lastTab</key>
+	<string>Última pestaña</string>
+	<key>cmd.library</key>
+	<string>Biblioteca</string>
+	<key>cmd.newTab</key>
+	<string>Nueva pestaña</string>
+	<key>cmd.newWindow</key>
+	<string>Nueva ventana con este PDF</string>
+	<key>cmd.nextTab</key>
+	<string>Pestaña siguiente</string>
+	<key>cmd.note</key>
+	<string>Nota</string>
+	<key>cmd.ocr</key>
+	<string>Reconocer texto en páginas escaneadas</string>
+	<key>cmd.open</key>
+	<string>Abrir…</string>
+	<key>cmd.openOtherPane</key>
+	<string>Abrir PDF en el otro panel…</string>
+	<key>cmd.pageTone</key>
+	<string>Tono de página</string>
+	<key>cmd.palette</key>
+	<string>Paleta de anotaciones…</string>
+	<key>cmd.pin</key>
+	<string>Fijar</string>
+	<key>cmd.prevTab</key>
+	<string>Pestaña anterior</string>
+	<key>cmd.readerMode</key>
+	<string>Modo lector</string>
+	<key>cmd.readingGuide</key>
+	<string>Guía de lectura</string>
+	<key>cmd.redo</key>
+	<string>Rehacer</string>
+	<key>cmd.reflow</key>
+	<string>Texto reajustable</string>
+	<key>cmd.reopenTab</key>
+	<string>Reabrir pestaña cerrada</string>
+	<key>cmd.rightPanel</key>
+	<string>Panel derecho</string>
+	<key>cmd.showAnnotations</key>
+	<string>Mostrar anotaciones</string>
+	<key>cmd.showOutline</key>
+	<string>Mostrar índice de temas</string>
+	<key>cmd.showThumbnails</key>
+	<string>Mostrar miniaturas</string>
+	<key>cmd.sidebarToggle</key>
+	<string>Mostrar/ocultar barra lateral</string>
+	<key>cmd.snapshot</key>
+	<string>Recorte flotante</string>
+	<key>cmd.splitView</key>
+	<string>Dividir vista</string>
+	<key>cmd.strike</key>
+	<string>Tachar</string>
+	<key>cmd.switchPane</key>
+	<string>Cambiar de panel</string>
+	<key>cmd.underline</key>
+	<string>Subrayar</string>
+	<key>cmd.undo</key>
+	<string>Deshacer</string>
+	<key>cmd.unsplit</key>
+	<string>Quitar división</string>
+	<key>cmd.zoomIn</key>
+	<string>Acercar</string>
+	<key>cmd.zoomOut</key>
+	<string>Alejar</string>
+	<key>color.blue</key>
+	<string>Azul</string>
+	<key>color.green</key>
+	<string>Verde</string>
+	<key>color.orange</key>
+	<string>Naranja</string>
+	<key>color.pink</key>
+	<string>Rosa</string>
+	<key>color.purple</key>
+	<string>Morado</string>
+	<key>color.red</key>
+	<string>Rojo</string>
+	<key>color.yellow</key>
+	<string>Amarillo</string>
+	<key>ctx.copyText</key>
+	<string>Copiar texto</string>
+	<key>ctx.quote</key>
+	<string>Citar en notas</string>
+	<key>fmt.percent</key>
+	<string>%lld %%</string>
+	<key>hud.back</key>
+	<string>Atrás · pág. %lld</string>
+	<key>hud.column</key>
+	<string>Columna %1$lld de %2$lld</string>
+	<key>hud.contentWidth</key>
+	<string>Ancho del contenido</string>
+	<key>hud.cropFailed</key>
+	<string>No se pudo calcular el recorte</string>
+	<key>hud.forward</key>
+	<string>Adelante · pág. %lld</string>
+	<key>hud.gotoMarkPrompt</key>
+	<string>Ir a marca: pulsa una letra (a–z, A–Z) · Esc cancela</string>
+	<key>hud.guide</key>
+	<string>Guía de lectura · sigue al ratón · G para quitar</string>
+	<key>hud.highlighted</key>
+	<string>Resaltado · pág. %lld</string>
+	<key>hud.marginsComputing</key>
+	<string>Calculando márgenes…</string>
+	<key>hud.marginsCropped</key>
+	<string>Márgenes recortados · ⇧⌘M para volver</string>
+	<key>hud.marginsOriginal</key>
+	<string>Márgenes originales</string>
+	<key>hud.markFail</key>
+	<string>No se pudo guardar la marca</string>
+	<key>hud.markGoto</key>
+	<string>Marca «%1$@» · pág. %2$lld</string>
+	<key>hud.markMissing</key>
+	<string>No existe la marca «%@»</string>
+	<key>hud.markPrompt</key>
+	<string>Marca: pulsa una letra (a–z, A–Z) · Esc cancela</string>
+	<key>hud.markSaved</key>
+	<string>Marca «%1$@» guardada · pág. %2$lld</string>
+	<key>hud.noBack</key>
+	<string>No hay saltos anteriores</string>
+	<key>hud.noForward</key>
+	<string>No hay saltos posteriores</string>
+	<key>hud.noTextLayer</key>
+	<string>Esta página no tiene capa de texto: activa «Reconocer texto en páginas escaneadas» en Visualización</string>
+	<key>hud.ocrFailed</key>
+	<string>No se pudo reconocer la página; vuelve a intentarlo</string>
+	<key>hud.ocrNoText</key>
+	<string>No se reconoció texto en esa región</string>
+	<key>hud.page</key>
+	<string>Página %lld</string>
+	<key>hud.pageEmpty</key>
+	<string>Página sin contenido</string>
+	<key>hud.pageView</key>
+	<string>Vista de página</string>
+	<key>hud.pinCreated</key>
+	<string>Pin creado · panel derecho ⌥⌘0</string>
+	<key>hud.pinFailed</key>
+	<string>No se pudo crear el pin</string>
+	<key>hud.prefixed</key>
+	<string>%1$@ · %2$@</string>
+	<key>hud.quoted</key>
+	<string>Citado en notas · pág. %lld</string>
+	<key>hud.readerOff</key>
+	<string>Modo lector desactivado</string>
+	<key>hud.reflowHint</key>
+	<string>Texto reajustable · ⌘+ / ⌘− cambian el tamaño</string>
+	<key>hud.snapshotArm</key>
+	<string>Arrastra sobre la página para recortar · Esc cancela</string>
+	<key>hud.snapshotCreated</key>
+	<string>Recorte flotante creado</string>
+	<key>hud.textCopied</key>
+	<string>Texto copiado</string>
+	<key>hud.unresolved</key>
+	<string>No encontré el destino de %@</string>
+	<key>lib.badge.notes</key>
+	<string>Notas, pines y anotaciones</string>
+	<key>lib.badge.scanned</key>
+	<string>Escaneado: sin capa de texto</string>
+	<key>lib.choose</key>
+	<string>Elegir</string>
+	<key>lib.chooseFolder</key>
+	<string>Elegir carpeta…</string>
+	<key>lib.continue</key>
+	<string>Seguir leyendo</string>
+	<key>lib.empty.noFolder</key>
+	<string>Elige una carpeta con tus PDF para ver aquí tus libros.</string>
+	<key>lib.empty.noPDFs</key>
+	<string>No hay PDF en esa carpeta.</string>
+	<key>lib.empty.recents</key>
+	<string>Aún no hay documentos recientes.
+Abre un PDF o elige una carpeta con tus libros.</string>
+	<key>lib.filter.all</key>
+	<string>Todos</string>
+	<key>lib.filter.inProgress</key>
+	<string>En curso</string>
+	<key>lib.filter.scanned</key>
+	<string>Escaneados</string>
+	<key>lib.filter.withNotes</key>
+	<string>Con notas</string>
+	<key>lib.filterTip</key>
+	<string>Filtro rápido</string>
+	<key>lib.folder</key>
+	<string>Carpeta</string>
+	<key>lib.folderMessage</key>
+	<string>Carpeta con tus PDF (se recorre entera, incluidas sus subcarpetas)</string>
+	<key>lib.folderTip</key>
+	<string>Todos los PDF de la carpeta elegida</string>
+	<key>lib.grid</key>
+	<string>Cuadrícula</string>
+	<key>lib.list</key>
+	<string>Lista</string>
+	<key>lib.loading</key>
+	<string>Cargando…</string>
+	<key>lib.noMatches</key>
+	<string>Ningún libro coincide</string>
+	<key>lib.open</key>
+	<string>Abrir</string>
+	<key>lib.openNewTab</key>
+	<string>Abrir en pestaña nueva</string>
+	<key>lib.openOther</key>
+	<string>Abrir en el otro panel</string>
+	<key>lib.pages</key>
+	<string>Páginas</string>
+	<key>lib.recents</key>
+	<string>Recientes</string>
+	<key>lib.recentsTip</key>
+	<string>Libros abiertos recientemente</string>
+	<key>lib.refresh</key>
+	<string>Actualizar</string>
+	<key>lib.removeRecent</key>
+	<string>Quitar de recientes</string>
+	<key>lib.reveal</key>
+	<string>Mostrar en el Finder</string>
+	<key>lib.searchPlaceholder</key>
+	<string>Buscar en la biblioteca</string>
+	<key>lib.searchTip</key>
+	<string>Buscar por título, autor, serie, etiquetas, editorial o ISBN/DOI (⌘F)</string>
+	<key>lib.sort</key>
+	<string>Orden</string>
+	<key>lib.sortBy</key>
+	<string>Ordenar por</string>
+	<key>lib.source</key>
+	<string>Origen</string>
+	<key>lib.view</key>
+	<string>Vista</string>
+	<key>md.annotations</key>
+	<string>Anotaciones</string>
+	<key>md.note</key>
+	<string>Nota</string>
+	<key>md.page</key>
+	<string>pág. %lld</string>
+	<key>md.pageShort</key>
+	<string>p. %lld</string>
+	<key>md.pin</key>
+	<string>Pin</string>
+	<key>md.pins</key>
+	<string>Pines</string>
+	<key>menu.annotate</key>
+	<string>Anotar</string>
+	<key>menu.edit</key>
+	<string>Edición</string>
+	<key>menu.file</key>
+	<string>Archivo</string>
+	<key>menu.go</key>
+	<string>Ir</string>
+	<key>menu.help</key>
+	<string>Ayuda</string>
+	<key>menu.helpBook</key>
+	<string>Ayuda de %@</string>
+	<key>menu.quit</key>
+	<string>Salir de %@</string>
+	<key>menu.tabN</key>
+	<string>Pestaña %lld</string>
+	<key>menu.tabs</key>
+	<string>Pestañas</string>
+	<key>menu.tutorial</key>
+	<string>Tutorial de %@</string>
+	<key>menu.view</key>
+	<string>Visualización</string>
+	<key>notes.addComment</key>
+	<string>Añadir comentario</string>
+	<key>notes.done</key>
+	<string>Listo</string>
+	<key>notes.edit</key>
+	<string>Editar</string>
+	<key>notes.editComment</key>
+	<string>Editar comentario</string>
+	<key>notes.empty</key>
+	<string>Sin anotaciones todavía.
+Resalta texto (⇧⌘H) y aparecerá aquí.</string>
+	<key>notes.entryHead</key>
+	<string>pág. %1$lld · %2$@</string>
+	<key>notes.entryHeadNote</key>
+	<string>pág. %1$lld · %2$@ · nota</string>
+	<key>notes.export</key>
+	<string>Exportar .md…</string>
+	<key>notes.fileName</key>
+	<string>%@ – notas.md</string>
+	<key>notes.noMatch</key>
+	<string>Ninguna anotación coincide.</string>
+	<key>notes.noSummary</key>
+	<string>Sin resumen. Pulsa «Editar» para escribir (Markdown).</string>
+	<key>notes.search</key>
+	<string>Buscar en notas</string>
+	<key>notes.summary</key>
+	<string>Resumen</string>
+	<key>ocr.cancelSearch</key>
+	<string>Cancelar la búsqueda</string>
+	<key>ocr.page</key>
+	<string>Reconociendo página %lld…</string>
+	<key>ocr.progress</key>
+	<string>Progreso del reconocimiento de texto</string>
+	<key>ocr.search</key>
+	<string>Buscando en páginas escaneadas · %1$lld/%2$lld</string>
+	<key>ocr.warming</key>
+	<string>Preparando reconocimiento de texto… (la primera vez puede tardar un minuto)</string>
+	<key>pal.addMenu</key>
+	<string>Añadir a favoritos</string>
+	<key>pal.brightness</key>
+	<string>Brillo</string>
+	<key>pal.favorite</key>
+	<string>Favorito</string>
+	<key>pal.favorites</key>
+	<string>Favoritos</string>
+	<key>pal.opacity</key>
+	<string>Opacidad</string>
+	<key>pal.removeFav</key>
+	<string>Quitar este color de favoritos</string>
+	<key>pal.removeMenu</key>
+	<string>Quitar de favoritos</string>
+	<key>pal.saveFav</key>
+	<string>Guardar este color en favoritos</string>
+	<key>pal.tipAdd</key>
+	<string>Clic derecho para añadir a favoritos</string>
+	<key>pal.tipFav</key>
+	<string>Favorito · clic derecho para quitarlo</string>
+	<key>panel.notes</key>
+	<string>Notas</string>
+	<key>panel.pins</key>
+	<string>Pines</string>
+	<key>pins.delete</key>
+	<string>Eliminar</string>
+	<key>pins.empty</key>
+	<string>Aún no hay pines.
+Usa «Fijar» en un recorte flotante (⇧⌘K) o el botón de pin en la vista previa de una referencia.</string>
+	<key>pins.insert</key>
+	<string>Insertar en notas</string>
+	<key>pins.rename</key>
+	<string>Renombrar</string>
+	<key>pins.untitled</key>
+	<string>Sin título</string>
+	<key>ref.captionMulti</key>
+	<string>%1$@ · %2$lld/%3$lld · pág. %4$lld</string>
+	<key>ref.captionPage</key>
+	<string>%1$@ · pág. %2$lld</string>
+	<key>ref.chap</key>
+	<string>Cap. %@</string>
+	<key>ref.eq</key>
+	<string>Ec. (%@)</string>
+	<key>ref.fig</key>
+	<string>Fig. %@</string>
+	<key>ref.goToPage</key>
+	<string>Ir a esa página</string>
+	<key>ref.link</key>
+	<string>Enlace</string>
+	<key>ref.mention</key>
+	<string>%@ · mención</string>
+	<key>ref.sec</key>
+	<string>Sec. %@</string>
+	<key>ref.showOther</key>
+	<string>Mostrar en el otro panel</string>
+	<key>reflow.noText</key>
+	<string>(página sin texto extraíble)</string>
+	<key>reflow.pageHeader</key>
+	<string>— Página %lld —</string>
+	<key>search.none</key>
+	<string>Sin coincidencias</string>
+	<key>search.position</key>
+	<string>%1$lld de %2$lld</string>
+	<key>search.searching</key>
+	<string>Buscando…</string>
+	<key>search.searchingCount</key>
+	<string>Buscando… %lld</string>
+	<key>snapshot.title</key>
+	<string>Recorte · pág. %lld</string>
+	<key>sort.added</key>
+	<string>Añadido</string>
+	<key>sort.author</key>
+	<string>Autor</string>
+	<key>sort.progress</key>
+	<string>Progreso</string>
+	<key>sort.recent</key>
+	<string>Última lectura</string>
+	<key>sort.title</key>
+	<string>Título</string>
+	<key>status.pageOf</key>
+	<string>Página %1$lld de %2$lld</string>
+	<key>status.reflowPage</key>
+	<string>Texto reajustable · página %lld</string>
+	<key>tab.duplicate</key>
+	<string>Duplicar en el otro lado</string>
+	<key>tab.moveNewWindow</key>
+	<string>Mover a ventana nueva</string>
+	<key>tab.new</key>
+	<string>Nueva pestaña</string>
+	<key>tab.onLeft</key>
+	<string>A la izquierda</string>
+	<key>tab.onRight</key>
+	<string>A la derecha</string>
+	<key>tab.openLeft</key>
+	<string>Abrir a la izquierda</string>
+	<key>tab.openRight</key>
+	<string>Abrir a la derecha</string>
+	<key>tab.swap</key>
+	<string>Intercambiar lados</string>
+	<key>tip.annotate</key>
+	<string>Anotar (⇧⌘A)</string>
+	<key>tip.back</key>
+	<string>Atrás (⌘[)</string>
+	<key>tip.forward</key>
+	<string>Adelante (⌘])</string>
+	<key>tip.library</key>
+	<string>Biblioteca (⇧⌘B)</string>
+	<key>tip.newTab</key>
+	<string>Nueva pestaña (⌘T)</string>
+	<key>tip.nextRef</key>
+	<string>Siguiente (→)</string>
+	<key>tip.pinRight</key>
+	<string>Fijar en el panel derecho</string>
+	<key>tip.pinned</key>
+	<string>Fijado</string>
+	<key>tip.prevRef</key>
+	<string>Anterior (←)</string>
+	<key>tip.rightPanel</key>
+	<string>Notas y pines (⌥⌘0)</string>
+	<key>tip.savePin</key>
+	<string>Guardar como pin en el panel derecho</string>
+	<key>tip.search</key>
+	<string>Buscar en el documento (⌘F)</string>
+	<key>tone.dark</key>
+	<string>Oscuro</string>
+	<key>tone.normal</key>
+	<string>Normal</string>
+	<key>tone.sepia</key>
+	<string>Sepia</string>
+	<key>tool.readOnly</key>
+	<string>Solo leer</string>
+	<key>toolbar.annotating</key>
+	<string>Anotando</string>
+	<key>toolbar.annotations</key>
+	<string>Anotaciones</string>
+	<key>toolbar.appearance</key>
+	<string>Apariencia de la lectura</string>
+	<key>toolbar.back</key>
+	<string>Atrás</string>
+	<key>toolbar.forward</key>
+	<string>Adelante</string>
+	<key>toolbar.history</key>
+	<string>Historial</string>
+	<key>toolbar.outline</key>
+	<string>Índice de temas</string>
+	<key>toolbar.search</key>
+	<string>Buscar</string>
+	<key>toolbar.sidebar</key>
+	<string>Barra lateral</string>
+	<key>toolbar.thumbnails</key>
+	<string>Miniaturas</string>
+</dict>
+</plist>

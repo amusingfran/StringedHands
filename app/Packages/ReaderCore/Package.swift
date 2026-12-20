@@ -11,7 +11,7 @@ let package = Package(
         .library(name: "ReaderPDF", targets: ["ReaderPDF"]),
     ],
     targets: [
-        .target(name: "ReaderKit", resources: [.process("Resources")]),
+        .target(name: "ReaderKit", exclude: ["Resources"], resources: [.process("Tables")]),
         .target(name: "ReaderPDF", dependencies: ["ReaderKit"]),
         .testTarget(name: "ReaderKitTests", dependencies: ["ReaderKit"]),
         .testTarget(name: "ReaderPDFTests", dependencies: ["ReaderPDF"]),

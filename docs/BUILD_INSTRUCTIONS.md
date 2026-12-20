@@ -26,3 +26,9 @@ cargo test --workspace      # Rust only
 | `assets/` | Icons and licenses. Fonts and sounds are downloaded by `fetch-assets.sh`. |
 
 The Rust library is linked as a `.a` by path: with `-l` the linker prefers the `.dylib` and the app would depend on the build folder. The `.nosync` suffix keeps iCloud Drive from copying build output.
+
+## Offline release
+
+The app includes both verified SoundFonts and ReaderCore's resource bundle. The original SoundFont files remain editable in Contents/Resources/SoundFonts. Their license notices are in Contents/Resources/Licenses.
+
+After editing ReaderKit's Localizable.xcstrings, run `python3 scripts/reader-resources.py` to regenerate the English and Spanish tables for builds without Xcode.

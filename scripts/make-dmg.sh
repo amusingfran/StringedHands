@@ -31,7 +31,7 @@ Stringed Hands
 3. Open System Settings › Privacy & Security, scroll down and click "Open Anyway" next to
    Stringed Hands, then confirm. You only do this once.
 
-On first launch Stringed Hands downloads its instrument sounds (about 38 MB).
+Both instrument sound banks are included. No additional installation is required.
 Your practice data stays in plain files on your Mac. No account, no subscription.
 TXT
 

@@ -31,11 +31,11 @@
 | ![Statistics](docs/screenshots/statistics.png) | |
 
 ## Install
-You need macOS 26 or later on a Mac with Apple Silicon.
+On an Apple Silicon Mac with macOS 26 or later, [download the DMG](https://github.com/amusingfran/StringedHands/releases/download/v1.0/StringedHands-1.0.dmg), open it and drag Stringed Hands to Applications.
 
 The app is not notarized by Apple. The first time you open it, macOS says it can't verify it: go to **System Settings › Privacy & Security** and click **Open Anyway**. You only do this once.
 
-The guitar sounds (38 MB) download by themselves the first time you open the app. Until then a synthesized sound plays.
+The DMG includes both instrument banks. You can play tabs offline from the first launch.
 
 ## Getting started
 The app comes without music or books: you bring your own.
@@ -70,6 +70,6 @@ Stringed Hands is released under the [MIT](LICENSE) license. Third-party resourc
 | [Phosphor](https://github.com/phosphor-icons/core) icons | MIT |
 | Space Grotesk, Geist and Bravura (SMuFL) | SIL OFL 1.1 |
 | GeneralUser GS 2.0.3 | free license from its author |
-| TimGM6mb | GPL-2 (downloaded separately, not bundled in the app) |
+| TimGM6mb | GPL-2 (included as an unmodified, separate SoundFont file) |
 
 Screenshots use demo data and an original étude.

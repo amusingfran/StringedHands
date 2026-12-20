@@ -142,7 +142,7 @@ public final class HubStore {
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// The SoundFonts behind Realistic and Light (downloaded on first launch, see `SoundFonts`).
+    /// The SoundFonts behind Realistic and Light.
     public let soundFonts: SoundFonts
 
     /// Fetch the SoundFonts if they are missing; the player picks each one up as it arrives.
@@ -153,7 +153,7 @@ public final class HubStore {
         }
     }
 
-    /// The app keeps its SoundFonts in Application Support; `swift run` uses the repo's assets.
+    /// The app prefers bundled SoundFonts; `swift run` uses the repo's assets.
     public static func defaultSoundDirectory() -> URL {
         if Bundle.main.bundlePath.hasSuffix(".app") { return SoundFonts.defaultDirectory() }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent()

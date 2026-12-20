@@ -2,9 +2,7 @@ import CryptoKit
 import Foundation
 import Observation
 
-/// The two SoundFonts behind "Realistic" and "Light". They are not in the app (38 MB): the first
-/// launch downloads them into Application Support, checks each against its SHA-256 and tells the
-/// player to reload. Until then, and if the download fails, the synthetic sound plays.
+/// Use the bundled banks when both are present, with a download fallback for older builds.
 @MainActor
 @Observable
 public final class SoundFonts {
@@ -45,9 +43,13 @@ public final class SoundFonts {
         state = Self.files.allSatisfy { FileManager.default.fileExists(atPath: directory.appendingPathComponent($0.name).path) } ? .ready : .missing
     }
 
-    /// Application Support/StringHub/SoundFonts.
+    /// Only use a read-only bundle when no downloads are required.
     public static func defaultDirectory() -> URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let dir = Bundle.main.resourceURL?.appendingPathComponent("SoundFonts", isDirectory: true),
+           files.allSatisfy({ FileManager.default.isReadableFile(atPath: dir.appendingPathComponent($0.name).path) }) {
+            return dir
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("StringHub/SoundFonts", isDirectory: true)
     }
 

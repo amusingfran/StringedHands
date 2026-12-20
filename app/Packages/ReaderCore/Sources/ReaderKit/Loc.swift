@@ -10,7 +10,7 @@ public enum Loc {
     /// ReaderKit resource bundle. In the packaged app it is in Contents/Resources; `Bundle.module` isn't used blindly
     /// because it aborts if the bundle isn't where it expects (e.g. in the OCR helper, which lives in Contents/Helpers).
     public static let bundle: Bundle = {
-        let name = "Reader_ReaderKit.bundle"
+        let name = "ReaderCore_ReaderKit.bundle"
         let roots = [Bundle.main.resourceURL, Bundle.main.bundleURL, Bundle.main.executableURL?.deletingLastPathComponent()]
         for r in roots.compactMap({ $0 }) {
             if let b = Bundle(url: r.appendingPathComponent(name)) { return b }
