@@ -20,7 +20,8 @@ DMG="$ROOT/dist.nosync/StringedHands-$VERSION.dmg"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-cp -R "$APP" "$STAGE/Stringed Hands.app"
+cp -RX "$APP" "$STAGE/Stringed Hands.app"
+codesign --verify --deep --strict "$STAGE/Stringed Hands.app"
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read me first.txt" <<'TXT'
 Stringed Hands

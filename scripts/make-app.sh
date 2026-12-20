@@ -10,13 +10,19 @@ cd "$ROOT"
 export MACOSX_DEPLOYMENT_TARGET=26.0
 ./scripts/fetch-assets.sh
 ./scripts/build-ffi.sh
-(cd app && swift build -c release --product StringHub)
+# CLT 27 lacks SwiftUIMacros. Use the macOS 26 SDK shipped alongside it.
+SDK="$(xcode-select -p)/SDKs/MacOSX26.sdk"
+flags=(-c release)
+if [ -d "$SDK" ]; then
+  flags+=(--build-system native --sdk "$SDK")
+fi
+(cd app && swift build "${flags[@]}" --product StringHub)
 
 # `.nosync`: iCloud Drive (Desktop & Documents) leaves the folder alone instead of copying builds.
 APP="$ROOT/dist.nosync/Stringed Hands.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-BIN="$(cd app && swift build -c release --show-bin-path)"
+BIN="$(cd app && swift build "${flags[@]}" --show-bin-path)"
 cp "$BIN/StringHub" "$APP/Contents/MacOS/StringHub"
 # The MCP server (Settings › Assistant): a separate small program next to the app.
 cargo build -q --release -p stringhub-mcp
